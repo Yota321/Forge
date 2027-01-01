@@ -488,6 +488,8 @@ function renderResult(){
   // reliable signal it was ever a Quick Read.
   const resultDepth = (r.meta && r.meta.resultDepth) || "balanced";
   const isQuickRead = resultDepth === "short";
+  // Recurring themes need the answers themselves, which a shared code does not carry.
+  const hasPatterns = !!((r.behavioralPatterns && r.behavioralPatterns.length) || (r.crossDimensionInsights && r.crossDimensionInsights.length));
   root.innerHTML = `
     <div class="container result-hero archetype-world-${a.id}">
       ${topBar(true)}
@@ -622,9 +624,9 @@ function renderResult(){
         <p>Every card below is a different lens on the same signal. Short reads first, tap any card for the deeper pattern.</p>
       </div>
 
-      <div class="insight-bento">
+      <div class="insight-bento${hasPatterns ? "" : " no-patterns"}">
 
-      ${(r.behavioralPatterns && r.behavioralPatterns.length) || (r.crossDimensionInsights && r.crossDimensionInsights.length) ? resultDetailCard("patterns", "quote", "Patterns We Noticed", "Themes that showed up again and again, not one answer graded on its own.",
+      ${hasPatterns ? resultDetailCard("patterns", "quote", "Patterns We Noticed", "Themes that showed up again and again, not one answer graded on its own.",
         (r.behavioralPatterns || []).slice(0, 3).map(p => p.phrase),
         `
         <p style="color:var(--text-muted)">This isn't a summary of what you picked question by question. It's what kept showing up, unprompted, across situations that had nothing else in common.</p>

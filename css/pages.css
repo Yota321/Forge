@@ -2057,14 +2057,13 @@ html.detail-lock-scroll, html.detail-lock-scroll body{ overflow:hidden; }
 }
 /* Patterns and Social are left as plain span-3 auto-placed items (no
    explicit grid-column/row) so they naturally fall into row 1, cols 1-6,
-   in document order -- Patterns first, Social beside it. On the rare
-   result with no behavioral patterns to show, Patterns doesn't render at
-   all and Social's auto-placement just lands at col 1 alone, leaving an
-   empty gap beside it rather than the overlap a hardcoded column would
-   cause. */
+   in document order -- Patterns first, Social beside it. A result opened
+   from a shared code may have no Patterns card: .no-patterns then lets
+   Social fill both places. */
 .insight-motivation{ grid-column:1 / span 3 !important; grid-row:2 !important; }
 .insight-career{ grid-column:4 / span 3 !important; grid-row:2 !important; }
 .insight-relationships{ grid-column:7 / span 6 !important; grid-row:1 / span 2 !important; }
+@media (min-width:1101px){ .no-patterns .insight-social{ grid-column:1 / span 6 !important; grid-row:1 !important; } }
 .insight-bento .insight-relationships{ padding:25px; }
 .insight-bento .insight-relationships .bento-head h3{ font-size:20px; }
 .insight-bento .insight-relationships .ov-subtitle{ max-width:44ch; font-size:14px; }
@@ -2124,6 +2123,9 @@ html.detail-lock-scroll, html.detail-lock-scroll body{ overflow:hidden; }
   .insight-motivation{ grid-column:4 / span 3 !important; grid-row:2 !important; }
   .insight-relationships{ grid-column:1 / span 4 !important; grid-row:3 !important; }
   .insight-career{ grid-column:5 / span 2 !important; grid-row:3 !important; }
+  .insight-bento.no-patterns{ grid-template-rows:repeat(2,minmax(190px,auto)); }
+  .no-patterns .insight-social, .no-patterns .insight-motivation{ grid-row:1 !important; }
+  .no-patterns .insight-relationships, .no-patterns .insight-career{ grid-row:2 !important; }
 }
 
 /* Phone layouts are re-authored as a reading sequence, not compressed. */
