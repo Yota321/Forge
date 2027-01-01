@@ -16,15 +16,16 @@
 
 // Bump this (and add a row to LEGAL_VERSION_HISTORY) whenever this page's
 // legal content, credits, or structure meaningfully changes.
-const LEGAL_VERSION = "1.4.0";
-const LEGAL_LAST_UPDATED = "October 8, 2026";
+const LEGAL_VERSION = "1.5.0";
+const LEGAL_LAST_UPDATED = "November 17, 2026";
 
 const LEGAL_VERSION_HISTORY = [
   { version: "1.0.0", date: "September 3, 2026", notes: "Initial Terms of Service, privacy notes, and third-party credits published." },
   { version: "1.1.0", date: "September 3, 2026", notes: "Generalized profile-code wording to cover future PF formats beyond PF1/PF2, added compliance, indemnification, DMCA, export control, dispute resolution, force majeure, severability, entire agreement, and assignment clauses, and revised wording throughout." },
   { version: "1.2.0", date: "September 29, 2026", notes: "Updated profile-code wording for PF4, a complete redesign of the assessment engine. PF1-PF3 codes are retired and no longer compatible; no automatic migration is performed." },
   { version: "1.3.0", date: "September 30, 2026", notes: "Public release numbering now starts at PersonaForge 1; internal development version numbers are no longer shown anywhere in the app. Quick Read now shows a reduced report with a prompt to continue into the full assessment. Compare and Party Compare show a notice when a profile in the comparison is a Quick Read result." },
-  { version: "1.4.0", date: "October 8, 2026", notes: "Added copyright and trademark notices for fictional characters, franchises and logos; added icon credits (Lucide, ISC) and a note on emblems drawn with reference to SVG Repo downloads; corrected the interface icon set entry." }
+  { version: "1.4.0", date: "October 8, 2026", notes: "Added copyright and trademark notices for fictional characters, franchises and logos; added icon credits (Lucide, ISC) and a note on emblems drawn with reference to SVG Repo downloads; corrected the interface icon set entry." },
+  { version: "1.5.0", date: "November 17, 2026", notes: "Release 2.0.0. The privacy section now names the two optional network requests (typefaces from Google Fonts and Fontshare, and the Improve page's weather line, which only runs after you press a button). The weather line no longer asks for your location when the page opens; the live-quote request was removed." }
 ];
 
 // Every font actually used anywhere in Forge.
@@ -225,7 +226,8 @@ function renderLegal(){
         <h1>Terms of Service</h1>
         <p class="legal-sub">The rules, privacy notes, and full third-party credits behind Forge, written so they're actually worth reading.</p>
         <div class="legal-meta">
-          <span class="eyebrow">Version ${LEGAL_VERSION}</span>
+          <span class="eyebrow">Forge ${FORGE_VERSION}</span>
+          <span class="eyebrow">Terms ${LEGAL_VERSION}</span>
           <span class="eyebrow">Last updated ${LEGAL_LAST_UPDATED}</span>
         </div>
       </header>
@@ -264,7 +266,7 @@ function renderLegal(){
 
           <section class="legal-section" id="about">
             <h2>2. About Forge</h2>
-            <p>Forge is an adaptive, scenario-based personality exploration app. It asks a series of questions, adapts the next question based on your previous answers, and turns the result into a compact personality code we call a <strong>PF-code</strong>, along with a visual trait breakdown, an archetype, and optional career and compatibility notes. PersonaForge 1 is the current release; a code from an earlier, no-longer-supported version of the app is retired and no longer compatible, and you'll be asked to retake the assessment.</p>
+            <p>Forge is an adaptive, scenario-based personality exploration app. It asks a series of questions, adapts the next question based on your previous answers, and turns the result into a compact personality code we call a <strong>PF-code</strong>, along with a visual trait breakdown, an archetype, and optional career and compatibility notes. ${publicVersionLabel(CODE_VERSION)} (version ${FORGE_VERSION}) is the current release; a code from an earlier, no-longer-supported version of the app is retired and no longer compatible, and you'll be asked to retake the assessment.</p>
             <p>Forge runs <strong>entirely inside your browser</strong>. There is no account system, no backend server, and no analytics of any kind. Everything described in these terms reflects that architecture.</p>
           </section>
 
@@ -281,6 +283,7 @@ function renderLegal(){
               <li>No analytics, tracking pixels, or third-party data collection scripts run anywhere in the app.</li>
               <li>Your quiz answers, results, and preferences are stored locally in your browser (see <a href="#local-storage">Local Storage</a> below) and are never transmitted anywhere by Forge itself.</li>
             </ul>
+            <p>Two kinds of optional network request are worth knowing about, and neither carries your answers, results, journal or profiles. The first is the typefaces: when you are online, your browser fetches them from Google Fonts and Fontshare, so those two services can see that a browser loaded them. The second is the Improve page's weather line: only if you press "Use my local weather" (or your browser has already allowed location for this site), your approximate coordinates are sent to open-meteo.com to get today's conditions. Decline, or stay offline, and Forge simply shows a suggestion that doesn't depend on the weather.</p>
             <p>One thing worth knowing: if you type a name into Forge before or after your assessment, that name can end up embedded in your result's shareable PF-code, link, or QR code, since that's how Forge lets you share a labeled result with someone else. Don't enter a name, or anything else, that you wouldn't want visible to anyone you share that link or code with.</p>
           </section>
 
@@ -292,6 +295,7 @@ function renderLegal(){
               <li>Whether ambient sound is on or off</li>
               <li>Your most recently generated result code, so it can greet you with it on return visits</li>
               <li>An in-progress quiz session, so you can pick up where you left off if you close the tab mid-assessment</li>
+              <li>A log of how your last 20 assessments ran (questions asked, confidence, answer-reliability measures and why each one ended), which never leaves this device</li>
               <li>A short history of your recent results (up to the last 10), used to power comparisons</li>
             </ul>
             <p>This data is specific to the browser and device you're using. It doesn't sync across devices, and clearing your browser's site data for Forge will remove all of it permanently.</p>
@@ -299,7 +303,7 @@ function renderLegal(){
 
           <section class="legal-section" id="offline">
             <h2>6. Offline Functionality</h2>
-            <p>Forge is designed to keep working without an internet connection once you've loaded it at least once. A service worker caches the app itself (the page, styles, scripts, icons, fonts, and background audio) so it can be reopened offline. It always tries to fetch the newest version of the app first when you're online, and only falls back to the offline copy when there's no connection.</p>
+            <p>Forge is designed to keep working without an internet connection once you've loaded it at least once. A service worker caches the app itself (the page, styles, scripts, icons and fonts; the background audio is saved only after you first play it) so it can be reopened offline. It always tries to fetch the newest version of the app first when you're online, and only falls back to the offline copy when there's no connection.</p>
             <p>The service worker only ever caches the static files that make up the app. It never caches your results, your quiz answers, or anything stored in <code>localStorage</code>, since that data isn't the kind of thing a network cache touches in the first place.</p>
           </section>
 
@@ -485,7 +489,7 @@ function renderLegal(){
       </div>
 
       <footer class="legal-footer glass">
-        <p>PersonaForge ("Forge") &middot; Version ${LEGAL_VERSION} &middot; &copy; ${new Date().getFullYear()} The Forge project. All rights reserved except where third-party and open-source credits above say otherwise.</p>
+        <p>${publicVersionLabel(CODE_VERSION)} (v${FORGE_VERSION}) &middot; Terms ${LEGAL_VERSION} &middot; &copy; ${new Date().getFullYear()} The Forge project. All rights reserved except where third-party and open-source credits above say otherwise.</p>
         <p>Background music used under license. See <a href="#music-credits">Music Credits</a>. Third-party software and fonts used under their own licenses. See <a href="#third-party-credits">Third-Party Notices</a> and <a href="#open-source-credits">Open Source Notices</a>.</p>
         <nav class="footer-nav">
           <a href="index.html">Home</a>

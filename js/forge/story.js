@@ -70,6 +70,16 @@
   const norm = t => String(t || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().toLowerCase();
   function once(ctx, text){ const k = norm(text); if (!k || ctx.seen.has(k)) return null; ctx.seen.add(k); return text; }
   const onceAll = (ctx, arr) => (arr || []).map(t => once(ctx, t)).filter(Boolean);
+  /* The compatibility engine's own note compares "alike" with the OLD all-purpose score. The article's number is the lens score, so the same
+     note (same wording, same thresholds) is written against that one: the page never quotes two different compatibility numbers. */
+  function similarityNote(deep, score){
+    const sim = deep.similarityScore;
+    if (sim == null || score == null) return deep.similarityNote || "";
+    if (Math.abs(sim - score) < 8) return "Your similarity and compatibility scores are close, how alike you are lines up with how well you function together.";
+    return sim > score
+      ? `You're more alike (${sim}%) than you are compatible (${score}%), being similar doesn't automatically mean you balance each other well.`
+      : `You're more compatible (${score}%) than you are similar (${sim}%), your differences are doing real work here, not just canceling each other out.`;
+  }
 
   /* ------------------------------------------------------------ role tokens ({leader}, {peace}, {chaos} ...) for the pair */
   function roleTokens(ctx){
@@ -300,7 +310,9 @@
     });
     const shownIds = new Set(shown.map(w => w.id));
     const also = ranked.filter(r => !shownIds.has(r.u.id)).slice(0, 8).map(r => ({ id: r.u.id, name: r.u.name, franchise: r.u.franchise || r.u.name, scope: r.u.scope || "world" }));
-    return { cards: shown, also, scripted: Object.keys(scripts).length };
+    const clampPct = v => Math.max(0, Math.min(100, Math.round((v + 10) * 5)));
+    const browse = ranked.map(r => ({ id: r.u.id, name: r.u.name, franchise: r.u.franchise || r.u.name, scope: r.u.scope || "world", pct: clampPct(r.s) }));
+    return { cards: shown, also, browse, scripted: Object.keys(scripts).length };
   };
 
   /* ------------------------------------------------------------ teams: why the pair fits, and who plays which role */
@@ -465,11 +477,13 @@
     try{ teamsRanked = src.rankTeams ? src.rankTeams(profiles) : (src.ranker ? E.rankTeams(profiles, src.ranker) : []); } catch(e){ teamsRanked = []; }
     const teams = { cards: S.teams(ctx, teamsRanked, 3), roles: S.teamRoles(ctx) };
     teams.orgs = S.depth && S.depth.orgs ? S.depth.orgs(ctx, 3, new Set(teams.cards.map(t => String(t.name).replace(/^The\s+/i, "").toLowerCase()))) : [];
+    teams.browse = teamsRanked.map(x => ({ id: x.t.id, name: x.t.name, group: x.t.group || "", franchise: x.t.franchise || "", size: x.t.members ? x.t.members.length : 0, pct: Math.max(0, Math.min(100, Math.round(x.score))) }));
+    teams.orgsBrowse = S.depth && S.depth.orgsAll ? S.depth.orgsAll(ctx) : [];
     const ventures = S.ventures(ctx, 3);
-    const characters = { eyebrow: "CHARACTERS", title: "Your fictional twins.", lead: L("characters", 0), cross, duo: S.depth && S.depth.duo ? S.depth.duo(ctx, cross) : null };
-    const worldsCh = { eyebrow: "WORLDS", title: "If you both entered…", lead: L("worlds", 0), cards: worlds.cards, also: worlds.also };
-    const teamsCh = { eyebrow: "TEAMS", title: "Where you'd fit on a team.", lead: L("teams", 0), cards: teams.cards, roles: teams.roles, orgs: teams.orgs };
-    const storiesCh = { eyebrow: "STORIES", title: "Written from how you're wired.", lead: L("stories", 0), items: ventures };
+    const characters = { eyebrow: "CHARACTERS", title: "Who are your fictional twins?", lead: L("characters", 0), cross, duo: S.depth && S.depth.duo ? S.depth.duo(ctx, cross) : null };
+    const worldsCh = { eyebrow: "WORLDS", title: "What happens if you are thrown into this world?", lead: L("worlds", 0), cards: worlds.cards, also: worlds.also, browse: worlds.browse };
+    const teamsCh = { eyebrow: "TEAMS", title: "What team fits you?", lead: L("teams", 0), cards: teams.cards, roles: teams.roles, orgs: teams.orgs, browse: teams.browse, orgsBrowse: teams.orgsBrowse };
+    const storiesCh = { eyebrow: "STORIES", title: "What story do you become?", lead: L("stories", 0), items: ventures };
 
     /* ---- 12. situations */
     const shownWorlds = new Set(worlds.cards.map(w => w.id));
@@ -479,7 +493,7 @@
     const actItems = [["Perfect activity", acts.activity], ["Perfect hobby", acts.hobby], ["Perfect weekend", acts.weekend], ["Perfect vacation", acts.vacation], ["Perfect business", acts.business], ["How you'd solve problems", acts.solveProblems], ["How you'd handle a crisis", acts.crisis], ["How this pairing gets built", acts.friendship]];
     const activities = actItems.filter(x => x[1]).map(x => ({ label: x[0], text: x[1] })).filter(x => once(ctx, x.text));
     const echoSit = cross ? pickBy(["Think of them as {a} and {b} on a day off.", "Picture {a} and {b} handling each of these, and you will not be far off.", "Whatever happens, expect the {a} and {b} dynamic to turn up."], ctx.seedKey + "|sit") : "";
-    const situations = { eyebrow: "SITUATIONS", title: "What happens when it gets real.", lead: L("situations", 0), echo: cross ? fill(echoSit, { a: cross.nickA, b: cross.nickB }) : "", items: sit.items, round: sit.round, rounds: sit.rounds, total: sit.total, counts: sit.counts, practice: leftover, activities, workStyle: pair2("workStyle") };
+    const situations = { eyebrow: "SITUATIONS", title: "What situations suit you?", lead: L("situations", 0), echo: cross ? fill(echoSit, { a: cross.nickA, b: cross.nickB }) : "", items: sit.items, all: allSituations(ctx).map(x => ({ id: x.id, band: x.band })), round: sit.round, rounds: sit.rounds, total: sit.total, counts: sit.counts, practice: leftover, activities, workStyle: pair2("workStyle") };
 
     /* ---- the bridges between chapters (characters -> worlds -> teams -> situations -> the score) */
     const bridges = S.depth && S.depth.bridges ? S.depth.bridges(ctx, { cross, world: worlds.cards[0], team: teams.cards[0], sit: sit.counts ? { n: sit.total, g: sit.counts.g, r: sit.counts.r } : null, score: r.score }) : {};
@@ -496,7 +510,7 @@
     const cats = (deep.categories || []).map(c => ({ name: c.name, score: c.score }));
     const final = S.depth && S.depth.finale ? S.depth.finale(ctx, { score: r.score, categories: deep.categories, cross, world: topWorld, team: topTeam }) : null;
     const ending = { eyebrow: "THE LAST PAGE", title: "How the book closes.", final, lead: L("ending", 0), bridge: bridges.ending || "", score: r.score, band: r.band, closing: L("ending", 1), scores, summary: bits.filter(x => once(ctx, x)), funFacts: onceAll(ctx, deep.funFacts || []), growth,
-      confidence: deep.comparisonConfidence != null ? { pct: deep.comparisonConfidence, similarity: deep.similarityScore != null ? deep.similarityScore : null, note: deep.similarityNote || "" } : null, categories: cats };
+      confidence: deep.comparisonConfidence != null ? { pct: deep.comparisonConfidence, similarity: deep.similarityScore != null ? deep.similarityScore : null, note: similarityNote(deep, r.score) } : null, categories: cats };
 
     // two people who share an answer are told it once ("both of you"), never the same sentence under each name
     const merge = o => { if (Array.isArray(o)) o.forEach(merge); else if (o && typeof o === "object") { if (typeof o.a === "string" && typeof o.b === "string" && o.a.length >= 20 && o.a === o.b) { o.b = ""; o.same = true; } Object.keys(o).forEach(k => { if (k !== "cpA" && k !== "cpB") merge(o[k]); }); } };
@@ -510,6 +524,29 @@
   S.nextSituations = function(lensId, A, B, round, excludeIds){
     const ctx = makeContext(lensId, A, B);
     return S.situations(ctx, round, 8, new Set(excludeIds || []));
+  };
+  /* ---- on-demand cards for the browse shelves (Compare opens a shelf, then one entry): the same cards the article builds, for any entry of the library.
+     They are built from the same context as the article, so they read the same, but they sit outside the article's one-sentence-once pass (a card is only built when someone asks for it). */
+  const E_ = () => F.experience;
+  const pairProfiles = (A, B) => [{ normDims: A.normDims, name: A.name }, { normDims: B.normDims, name: B.name }];
+  S.worldCardFor = function(lensId, A, B, id){
+    const ctx = makeContext(lensId, A, B), ranked = E_().rankWorlds(pairProfiles(A, B)).find(r => r.u.id === id);
+    if (!ranked) return null;
+    const script = P().get("worldScripts").find(x => x.id === id) || { id, intro: "", beats: [], qs: [] };
+    return worldCard(ctx, ranked, script, null);
+  };
+  S.teamCardFor = function(lensId, A, B, id, ranker){
+    const ctx = makeContext(lensId, A, B), ranked = E_().rankTeams(pairProfiles(A, B), ranker).find(x => x.t.id === id);
+    return ranked ? S.teams(ctx, [ranked], 1)[0] : null;
+  };
+  /* every situation with its outcome text and how each person would play it, built when a shelf of situations is first opened (kept out of the article itself, so no sentence is in it twice) */
+  S.situationsAll = function(lensId, A, B){
+    const ctx = makeContext(lensId, A, B);
+    return allSituations(ctx).map(x => ({ id: x.id, title: x.title, world: x.world, band: x.band, label: x.label, text: x.text, plays: (x.plays || []).map(p => p.text || p) }));
+  };
+  S.orgCardFor = function(lensId, A, B, id){
+    const ctx = makeContext(lensId, A, B);
+    return S.depth && S.depth.orgs ? (S.depth.orgs(ctx, 1, null, [id])[0] || null) : null;
   };
   /* helpers shared with js/forge/story-depth.js */
   S._h = { data, fill, cap, lc, once, onceAll, pickBy, hashStr, fscore, norm, behaviorOf, list };

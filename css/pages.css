@@ -91,7 +91,7 @@
 .lp-hero-text h1{
   font-size: clamp(46px, 7.2vw, 86px); line-height: 0.96; letter-spacing: -0.02em; color: var(--text);
 }
-.accent-text{ color: var(--accent); }
+.accent-text{ color: var(--accent-ink); }
 /* No max-width at all now (was a fixed 540px cap): the text column is a
    real grid track now (see .lp-hero-grid), not an oversized flex box, so
    letting the paragraph fill 100% of it is what actually closes the
@@ -800,7 +800,7 @@ button.lp-card{ width:100%; }
    one in full accent, anything ahead stays dim. */
 .ns-steps{ display:flex; align-items:center; gap:8px; font-family: var(--font-mono); font-size:12px; letter-spacing:0.04em; }
 .ns-step-node{ transition: color .3s var(--ease); }
-.ns-step-active{ color: var(--accent); }
+.ns-step-active{ color: var(--accent-ink); }
 .ns-step-done{ color: var(--accent-soft); }
 .ns-step-dim{ color: var(--text-dim); }
 .ns-step-line{ width:20px; height:1px; background: var(--border-strong); transition: background-color .3s var(--ease); }
@@ -963,7 +963,7 @@ button.lp-card{ width:100%; }
 .qz-wide{ max-width: 1320px; width:100%; margin:0 auto; padding: 0 28px; position:relative; z-index:1; }
 .qz-progress2{ display:flex; align-items:baseline; justify-content:center; gap:10px; margin: 20px 0 8px; }
 .qz-progress2-num{ font-family: var(--font-mono); font-size:20px; }
-.qz-progress2-num .accent{ color: var(--accent); }
+.qz-progress2-num .accent{ color: var(--accent-ink); }
 .qz-progress2-num .dim{ color: var(--text-dim); }
 .qz-progress2-meta{ font-family: var(--font-mono); font-size:12px; color: var(--text-dim); letter-spacing:0.04em; }
 /* Text only, deliberately not inside a card — the question is the page's
@@ -1073,30 +1073,26 @@ button.lp-card{ width:100%; }
 @media (max-width: 860px){ .ingot-visual{ height: 200px; } }
 .ingot-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
 .ingot-icon{ font-size: 38px; filter: grayscale(1) contrast(1.3); opacity: 0.92; line-height:1; }
-/* Reuses the same confidence number the "Match Confidence" card further
-   down computes and explains in full — just surfaced here too, the way
-   the bento reference badges a headline confidence stat on the hero
-   itself. No new data, no new computation. */
+/* The one place the result shows its confidence (the summary card now shows stability instead, a different measure). */
 .ingot-confidence{ display:flex; flex-direction:column; align-items:flex-end; gap:1px; flex-shrink:0; }
 .ingot-confidence .val{ font-size:22px; font-weight:700; color: var(--user-accent-1); font-family: var(--font-display); line-height:1; }
 .ingot-confidence .lbl{ font-family: var(--font-mono); font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color: var(--text-dim); margin-top:4px; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
-/* Subtle, accessible (?) tooltip beside "Result Confidence": hover OR
+/* Subtle, accessible (?) tooltip beside "Confidence": hover OR
    keyboard focus reveals the explanation, nothing shows until then. */
 .confidence-tip-btn{
   position:relative; display:inline-flex; align-items:center; justify-content:center;
-  width:13px; height:13px; border-radius:50%; border:1px solid var(--border-strong);
-  background:transparent; color:var(--text-dim); font-size:9px; line-height:1; padding:0;
-  cursor:help; flex-shrink:0;
+  /* the button itself is the 32 x 32 target (it was a 13px dot with an invisible 28px pseudo-element, which touch-size audits do not count);
+     the small circle you see is the inner .confidence-tip-dot */
+  width:32px; height:32px; margin:-9px -8px -9px 0; border:0; border-radius:50%;
+  background:transparent; color:var(--text-dim); padding:0; cursor:help; flex-shrink:0;
 }
-/* The visible dot stays a subtle 13px, but a 13px real tap target fails
-   accessible touch-size guidance -- this invisible ::before expands the
-   actual hit area to a comfortable ~28px square without changing how
-   anything looks. */
-.confidence-tip-btn::before{
-  content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
-  width:28px; height:28px;
+.confidence-tip-dot{
+  display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%;
+  border:1px solid var(--border-strong); font-size:10.5px; font-weight:600; line-height:1; pointer-events:none;
 }
-.confidence-tip-btn:hover, .confidence-tip-btn:focus-visible{ color:var(--text); border-color:var(--text-dim); }
+.confidence-tip-btn:focus-visible{ outline:2px solid var(--accent); outline-offset:0; }
+.confidence-tip-btn:hover, .confidence-tip-btn:focus-visible{ color:var(--text); }
+.confidence-tip-btn:hover .confidence-tip-dot, .confidence-tip-btn:focus-visible .confidence-tip-dot{ border-color:var(--text-dim); }
 .confidence-tip-bubble{
   /* Opens downward, not upward: this badge normally sits near the very
      top of the card/page, so an upward bubble has nowhere to go and
@@ -1113,8 +1109,11 @@ button.lp-card{ width:100%; }
 .confidence-tip-btn:hover .confidence-tip-bubble, .confidence-tip-btn:focus-visible .confidence-tip-bubble{
   opacity:1; visibility:visible; transform:translateY(0);
 }
-.result-hero .confidence-tip-btn{ border-color:rgba(255,255,255,.32); color:rgba(255,255,255,.62); }
-.result-hero .confidence-tip-btn:hover, .result-hero .confidence-tip-btn:focus-visible{ color:#fff; border-color:rgba(255,255,255,.6); }
+.tip-consistency{ display:block; margin-top:9px; padding-top:9px; border-top:1px solid var(--border-strong); }
+.tip-consistency-head{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 8px; margin-bottom:3px; color:var(--text); }
+.result-hero .confidence-tip-dot{ border-color:rgba(255,255,255,.32); }
+.result-hero .confidence-tip-btn{ color:rgba(255,255,255,.62); }
+.result-hero .confidence-tip-btn:hover, .result-hero .confidence-tip-btn:focus-visible{ color:#fff; }
 @media (max-width:480px){ .confidence-tip-bubble{ width:170px; font-size:11.5px; } }
 .archetype-eyebrow{ font-family: var(--font-mono); font-size:11px; letter-spacing:0.2em; color: var(--text-dim); text-transform:uppercase; margin-top:18px; }
 .ingot-name{ font-size: clamp(28px, 3.2vw, 40px); margin-top:2px; }
@@ -4624,3 +4623,111 @@ span.cx-emblem > svg.cx-emblem-svg{ position: absolute; inset: 12%; width: 76%; 
 /* Links inside the coloured Compare cards took the page accent, which is nearly the same colour as some card
    backgrounds (contrast 1.8:1 on the indigo card, 3.4:1 on the lilac one). They now use the card's own text colour. */
 .sx-links .cx-link, .sx-card .cx-link, .sx-body .cx-link{ color: inherit; font-weight: 600; }
+
+/* =============================================================================
+   BROWSE SHELVES (js/browse-ui.js): the library is shown in layers. A shelf is a titled, summarised group (icon, title, one line, count) that opens
+   into rows; a row opens into its card. Everything uses the theme tokens, so dark and light follow the theme. No emoji; icons are inline SVG (currentColor).
+   ============================================================================= */
+.bw-ico{ width: 20px; height: 20px; flex: 0 0 auto; display: block; }
+.bw-shelves{ display: grid; gap: 12px; margin-top: 8px; }
+.bw-shelf{ border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--surface) 60%, transparent); overflow: clip; }
+.bw-shelf-head, .bw-item-head{ margin: 0; font: inherit; }
+.bw-shelf-btn, .bw-item-btn{ display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 14px 16px; margin: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bw-shelf-btn:hover, .bw-item-btn:hover{ background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.bw-shelf-btn:focus-visible, .bw-item-btn:focus-visible, .bw-more .btn:focus-visible{ outline: 2px solid var(--accent); outline-offset: -3px; border-radius: var(--radius-md); }
+.bw-shelf-ico{ display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 13px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.bw-shelf-ico .bw-ico{ width: 22px; height: 22px; }
+.bw-shelf-text, .bw-item-text{ flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.bw-shelf-title{ font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.25; color: var(--text); }
+.bw-shelf-blurb{ font-size: 13.5px; line-height: 1.4; color: var(--text-muted); }
+.bw-count{ flex: 0 0 auto; min-width: 30px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12.5px; font-weight: 600; text-align: center; color: var(--text-muted); }
+.bw-chev{ flex: 0 0 auto; display: grid; place-items: center; color: var(--text-muted); transition: transform .2s ease; }
+[aria-expanded="true"] > .bw-chev{ transform: rotate(180deg); }
+.bw-shelf-body, .bw-item-body{ min-width: 0; }
+.bw-shelf-body[hidden], .bw-item-body[hidden]{ display: none; }
+.bw-shelf-body{ display: grid; gap: 10px; padding: 12px 12px 14px; border-top: 1px solid var(--border); }
+.bw-list{ display: grid; gap: 10px; }
+.bw-item{ border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--card) 70%, transparent); overflow: clip; }
+.bw-item-btn{ min-height: 60px; padding: 11px 14px; gap: 12px; }
+.bw-item-lead{ flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); }
+.bw-item-lead svg{ max-width: 100%; max-height: 100%; }
+.bw-item-title{ font-weight: 650; font-size: 15.5px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.bw-item-sub{ font-size: 12.5px; color: var(--text-muted); line-height: 1.35; }
+.bw-item-summary{ font-size: 13.5px; line-height: 1.45; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bw-item-btn[aria-expanded="true"] .bw-item-summary{ display: none; }   /* the card below says it in full */
+.bw-tag{ flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); color: var(--text); background: color-mix(in srgb, var(--surface) 60%, transparent); white-space: nowrap; }
+.bw-tag.is-great{ border-color: color-mix(in srgb, var(--mint) 60%, transparent); background: color-mix(in srgb, var(--mint) 16%, transparent); }
+.bw-tag.is-good{ border-color: color-mix(in srgb, var(--sky) 60%, transparent); background: color-mix(in srgb, var(--sky) 14%, transparent); }
+.bw-tag.is-rough{ border-color: color-mix(in srgb, var(--coral) 60%, transparent); background: color-mix(in srgb, var(--coral) 14%, transparent); }
+.bw-pct{ flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 1px; font-family: var(--font-display); color: var(--text); }
+.bw-pct b{ font-size: 19px; font-weight: 600; }
+.bw-pct i{ font-style: normal; font-size: 12px; color: var(--text-muted); }
+.bw-item-body{ padding: 12px 12px 14px; border-top: 1px solid var(--border); }
+.bw-card{ display: grid; gap: 12px; min-width: 0; }
+.bw-card .sx-head{ margin-bottom: 0; }
+.bw-facts{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 10px; }
+.bw-fact{ display: grid; align-content: start; gap: 6px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 50%, transparent); min-width: 0; }
+.bw-fact-label{ display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.bw-fact-label .bw-ico{ width: 16px; height: 16px; color: var(--accent); }
+.bw-fact p{ margin: 0 !important; font-size: 14.5px !important; line-height: 1.5; color: var(--text); max-width: none; overflow-wrap: anywhere; }
+.bw-odds{ display: inline-block; margin-right: 6px; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; border: 1px solid var(--border); }
+.bw-odds.is-strong{ border-color: color-mix(in srgb, var(--mint) 60%, transparent); background: color-mix(in srgb, var(--mint) 16%, transparent); }
+.bw-odds.is-shaky{ border-color: color-mix(in srgb, var(--coral) 60%, transparent); background: color-mix(in srgb, var(--coral) 14%, transparent); }
+.bw-full{ display: grid; gap: 12px; padding-top: 4px; }
+.bw-full > h4{ margin: 6px 0 0; }
+.bw-more{ display: flex; justify-content: center; padding-top: 2px; }
+.bw-more-left{ color: var(--text-muted); font-weight: 400; margin-left: 4px; }
+.bw-empty{ margin: 0; padding: 10px 2px; color: var(--text-muted); font-size: 14px; }
+.bw-intro{ margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--text-muted); max-width: 68ch; }
+.bw-hub-link{ display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.bw-hub-link > span{ flex: 1 1 240px; min-width: 0; }
+.bw-hub-top{ display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.bw-char{ display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--card) 70%, transparent); color: inherit; text-decoration: none; min-width: 0; }
+.bw-char:hover{ border-color: var(--border-strong); }
+.bw-char:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+.bw-char .cx-card-portrait{ flex: 0 0 auto; }
+.bw-char-text{ flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.bw-char-name{ font-weight: 650; font-size: 15.5px; color: var(--text); overflow-wrap: anywhere; }
+.bw-char-src{ font-size: 12.5px; color: var(--text-muted); }
+.bw-char-why{ font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+.bw-hub-note{ margin: 4px 0 0; font-size: 13.5px; color: var(--text-muted); }
+@media (max-width: 560px){
+  .bw-shelf-btn{ padding: 12px; gap: 11px; }
+  .bw-shelf-ico{ width: 38px; height: 38px; }
+  .bw-item-btn{ padding: 10px 12px; gap: 10px; }
+  .bw-item-lead{ width: 38px; height: 38px; }
+  .bw-item-body, .bw-shelf-body{ padding-left: 8px; padding-right: 8px; }
+  .bw-tag{ display: none; }
+  .bw-item-summary{ -webkit-line-clamp: 3; }
+}
+@media (prefers-reduced-motion: reduce){ .bw-chev{ transition: none; } }
+.sx-card-title .sx-head-ico{ display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.15em; }
+
+/* Quiz progress: one system, "Question N of up to MAX"; the bar uses the same two numbers. */
+.qz-bar{ height:4px; max-width:320px; margin:0 auto 10px; border-radius:999px; background:color-mix(in srgb, var(--text-dim) 30%, transparent); overflow:hidden; }
+.qz-bar > span{ display:block; height:100%; border-radius:inherit; background:var(--accent-soft); transition:width .3s var(--ease); }
+@media (prefers-reduced-motion: reduce){ .qz-bar > span{ transition:none; } }
+
+/* Touch targets: text-only buttons and list links were 17 to 22 px tall. They keep their look and gain a 32 px hit area. */
+.careers-toggle button{ min-height: 32px; padding: 4px 12px; }
+.legal-toc a, .legal-accordion-body a{ display: flex; align-items: center; min-height: 32px; }
+.legal-content dd a{ display: inline-flex; align-items: center; min-height: 28px; }
+
+/* Keyboard focus: these controls signalled hover and focus with the same border colour and had their outline removed, so a keyboard user saw
+   almost nothing. Focus now draws a real ring (the brand violet is 3.66:1 on the light page and 6:1+ on dark: past the 3:1 non-text minimum). */
+.lens-choice:focus-visible, .rel-chip:focus-visible, .lens-tab:focus-visible, .sx-lens-tile:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+.sx-pill:focus-visible{ outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ---- Result bento review (Nov 2026) --------------------------------------------------------------------------------------------------
+   Measured on the full result at 320 to 1600 px: the "Patterns" card lost 11 px of its bottom row and "Emotions" 16 px to overflow:hidden
+   (the fixed row heights were a little shorter than the capped content), the featured cards used 24-25 px of padding against 19-20 px for the
+   rest, and the summary card's big stability figure sat next to the confidence figure and contradicted it. Rows are taller by exactly what was
+   clipped, every overview card now uses one padding, and the summary card shows stability as a quiet bar. */
+.result-hero{ --bento-row-h: 188px; --ov-pad: 22px; }
+.result-hero .bento-card, .result-hero .hero-summary, .insight-bento .insight-relationships{ padding: var(--ov-pad); }
+@media (min-width: 1101px){ .hero-bento{ grid-template-rows: repeat(4, 164px); } }
+.stat-preview{ display: grid; gap: 8px; margin-top: 14px; }
+.stat-preview-head{ display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--text-muted); }
+.stat-preview-head b{ font-family: var(--font-display); font-size: 22px; color: var(--text); font-weight: 600; }
+.stat-preview p{ margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.result-hero .hero-summary{ display: flex; flex-direction: column; justify-content: space-between; }   /* spread the summary card's blocks so it has no dead band */

@@ -16,7 +16,7 @@ function cxCodeFor(decoded){
   try{
     if (!decoded) return null;
     if (decoded.code) return decoded.code;
-    return encodeCode(decoded.archetype.id, decoded.normDims, decoded.name, decoded.depthTier || "balanced");
+    return encodeCode(decoded.archetype.id, decoded.fullDims || decoded.normDims, decoded.name, decoded.depthTier || "balanced");
   } catch(e){ return null; }
 }
 function cxUrl(id, code, name){ const c = CX(); return c ? c.url(id, { code, name }) : "character.html"; }
@@ -40,7 +40,6 @@ function cxCardHTML(card, code, T){
     </span>
     <span class="cx-card-meta">
       <span class="cx-card-pct ${cxPctClass(card.pct)}"><b>${card.pct}%</b><i>${obEsc(lab)}</i></span>
-      <span class="tag cx-conf-tag">${obEsc(card.confidence.level)} confidence</span>
       <span class="cx-card-go" aria-hidden="true">${ICONS.arrow}</span>
     </span>
   </a>`;
@@ -198,6 +197,41 @@ function cxShareSentence(r, i, short, you){
   return `There is some common ground on ${l}.`;
 }
 
+/* ---------------------------------------------------------------------------
+   The character hub (character.html with no character chosen): "Who are your fictional twins?"
+   The closest three first, then every character on a shelf by where they come from (movie, anime, game, TV, comic, book, myth).
+   A shelf is built when it is first opened and lists 12 at a time; each row names the character, the source, the match and one reason.
+   --------------------------------------------------------------------------- */
+function cxHubUrl(code){ return "character.html" + (code ? "?p=" + encodeURIComponent(code) : ""); }
+function renderCharacterHub(profile, viewingOther, q){
+  const C = CX(), B = (typeof Forge !== "undefined") ? Forge.browse : null;
+  if (!profile || !profile.ok || !B || typeof BW === "undefined"){
+    cxShell(cxEmptyState("no-profile", `<div class="cta-row"><a class="btn btn-primary" href="quiz.html">Take the assessment</a></div>`), "Fictional twins");
+    return;
+  }
+  BW.reset();
+  const list = C.rank(profile), code = q.p || cxOwnCode(), L = B.labels.characters;
+  const row = e => `<a class="bw-char" href="${obEsc(cxUrl(e.char.id, code))}" aria-label="${obEsc(e.char.name)}, ${obEsc(e.char.universe)}, ${e.pct} percent match">
+      <span class="cx-card-portrait">${C.portraitSVG(e.char, 48)}</span>
+      <span class="bw-char-text"><span class="bw-char-name">${obEsc(e.char.name)}</span><span class="bw-char-src">${obEsc(e.char.universe)}</span><span class="bw-char-why">${obEsc(cxSafe(() => C.shortWhy(profile, e)))}</span></span>
+      <span class="bw-pct"><b>${e.pct}</b><i>%</i></span></a>`;
+  const top = list.slice(0, 3).map(row).join("");
+  const groups = B.group("media", list, e => e.char.medium);
+  const shelves = groups.map(g => {
+    const best = g.rows[0];
+    return BW.shelf({ key: "hub:" + g.cat.id, title: obEsc(g.cat.title), blurb: `${obEsc(g.cat.blurb)} Closest: ${obEsc(best.char.name)}, ${best.pct}%.`, icon: g.cat.icon, count: g.rows.length, lazy: () => BW.pager(g.rows, 12, row) });
+  }).join("");
+  const who = viewingOther ? "for this profile" : "for you";
+  cxShell(`
+    <section class="card glass section">
+      <p class="eyebrow accent">${obEsc(L.eyebrow)}</p>
+      <h1 id="cxTitle" aria-level="1" class="cx-name">${obEsc(L.title)}</h1>
+      <p class="bw-intro">${obEsc(L.lead)} ${list.length} characters compared ${who}; the closest are first. Open any character to see the evidence behind the match.</p>
+    </section>
+    <section class="section" aria-labelledby="bwTopH"><h2 id="bwTopH" class="sx-band" aria-level="2">Your closest three</h2><div class="bw-hub-top">${top}</div></section>
+    <section class="section" aria-labelledby="bwShelvesH"><h2 id="bwShelvesH" class="sx-band" aria-level="2">Browse by where they come from</h2><p class="bw-hub-note">Open a shelf to see the characters in it, closest first.</p><div class="bw-shelves">${shelves}</div></section>`, "Fictional twins");
+}
+
 function renderCharacterPage(){
   const C = CX();
   const q = cxParams();
@@ -216,6 +250,9 @@ function renderCharacterPage(){
 
   // ---- world variant
   if (q.w){ renderWorldPage(q, profile, viewingOther); return; }
+
+  // ---- no character chosen: the hub of everyone Forge matched
+  if (!q.c){ renderCharacterHub(profile, viewingOther, q); return; }
 
   // ---- character
   const ch = C.byId(q.c);

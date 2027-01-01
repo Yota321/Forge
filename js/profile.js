@@ -329,7 +329,7 @@ function renderProfile(){
   // refreshed just from viewing this page. Recomputing both fresh from
   // decoded.normDims means Profile can't drift from Growth/Home, which
   // already do the same (buildResultFromLatestTimeline).
-  const archetype = decoded ? matchArchetype(decoded.normDims).primary : null;
+  const archetype = decoded ? matchArchetype(decoded.fullDims).primary : null;
   if (archetype) setAccentColors(archetype.colors[0], archetype.colors[1]);
   const soul = decoded ? computeSoulType(decoded.normDims) : null;
   const tagline = decoded ? computeIdentityTagline(decoded.normDims) : null;
@@ -576,7 +576,7 @@ function confirmDeleteEverything(){
 }
 function deleteEverything(){
   try{
-    ["pf_local_profile","pf_history","pf_last_code","pf_quiz_progress","pf_onboarding_progress",
+    ["pf_local_profile","pf_history","pf_last_code","pf_quiz_progress","pf_onboarding_progress","pf_quiz_analytics",
      "pf_journal_entries","pf_groups","pf_suggestion_feedback","pf_improve_checkin",
      "pf_theme","pf_sound"].forEach(k => localStorage.removeItem(k));
     sessionStorage.clear();

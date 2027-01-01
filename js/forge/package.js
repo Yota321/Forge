@@ -82,7 +82,7 @@
     const legacy = !!d.obsolete;                           // obsolete (<PF4) entries are kept archived, exactly as the engine does
     const out = { code: e.code.slice(0, 120), name: F.capText(String(e.name || (d.name || "")), 40), archetype: F.capText(String(e.archetype || ""), 60), archetypeId: IDRE.test(e.archetypeId || "") ? e.archetypeId : null,
       soul: e.soul ? F.capText(String(e.soul), 40) : null, confidencePct: typeof e.confidencePct === "number" ? F.clampPct(e.confidencePct) : null,
-      consistencyPct: typeof e.consistencyPct === "number" ? F.clampPct(e.consistencyPct) : null, depth: ["short", "balanced", "deep"].includes(e.depth) ? e.depth : null,
+      consistencyPct: typeof e.consistencyPct === "number" ? F.clampPct(e.consistencyPct) : null, consistencyVersion: e.consistencyVersion === 2 ? 2 : null, depth: ["short", "balanced", "deep"].includes(e.depth) ? e.depth : null,
       questionCount: typeof e.questionCount === "number" ? Math.round(F.clamp(e.questionCount, 0, 200)) : null, timestamp: ts, version: Math.round(F.clamp(num(e.version, 1), 1, 99)) };
     if (legacy){ out.legacy = true; out.normDims = isObj(e.normDims) ? e.normDims : {}; return out; }
     out.normDims = d.normDims;                             // the CODE is the source of truth; stored dims can't disagree with it

@@ -189,7 +189,7 @@
     return out;
   };
   C.byId = function(id){ if (typeof id !== "string") return null; const k = id.trim().toLowerCase(); return C.roster().find(c => c.id === k) || null; };
-  C._resetRoster = function(){ _roster = null; _cache = null; };
+  C._resetRoster = function(){ _roster = null; _cache = null; _rs = null; _fit = null; };
 
   /* ---------------- safe profile input ---------------- */
   /* Accepts a normalized profile, a raw {normDims}/{dims}, a profile code, or a
@@ -239,15 +239,39 @@
   const agree = (u, t) => clamp(1 - Math.abs(u - t) / (Math.abs(t) + 4), -1, 1);
   C.agree = agree;
 
+  /* A person read against the roster: where they sit relative to other quiz takers (F.FACET_CALIBRATION), re-expressed on the roster's own spread, so
+     "high" and "low" mean the same thing on both sides. A profile whose facets are already roster-scale (a character standing in for a person)
+     is marked scale:"roster" and passes through unchanged. */
+  let _rs = null;
+  const rosterStats = function(){
+    if (_rs) return _rs;
+    const R = C.roster(), out = {};
+    F.FACET_KEYS.forEach(k => { const v = R.map(c => c.traits[k] != null ? c.traits[k] : 0), m = F.mean(v); out[k] = { m, sd: Math.max(1, F.stdev(v)) }; });
+    return (_rs = out);
+  };
+  C.toRosterScale = function(facets){
+    const R = rosterStats(), Q = F.FACET_CALIBRATION || {}, out = {};
+    F.FACET_KEYS.forEach(k => { const q = Q[k], v = F.num(facets && facets[k], 0); out[k] = q ? clamp(R[k].m + (v - q.m) / q.sd * R[k].sd, -10, 10) : v; });
+    return out;
+  };
+  const _views = new WeakMap();
+  C.view = function(profile){
+    if (!profile || !profile.facets) return {};
+    if (profile.scale === "roster") return profile.facets;
+    let v = _views.get(profile.facets); if (!v){ v = C.toRosterScale(profile.facets); _views.set(profile.facets, v); }
+    return v;
+  };
+
   C.matchOne = function(profile, c){
     const keys = Object.keys(c.traits);
     const totalW = F.sum(keys.map(k => Math.abs(c.traits[k]))) || 1;
     const S0 = C.BASELINE, S1 = C.CEILING;
+    const you = C.view(profile);
     let S = 0;
     const parts = keys.map(k => {
-      const w = Math.abs(c.traits[k]) / totalW, a = agree(profile.facets[k], c.traits[k]);
+      const w = Math.abs(c.traits[k]) / totalW, a = agree(you[k], c.traits[k]);
       S += w * a;
-      return { facet: k, label: F.facetLabel(k), you: profile.facets[k], them: c.traits[k], weight: w, agreement: a, points: 100 * w * (a - S0) / (S1 - S0) };
+      return { facet: k, label: F.facetLabel(k), you: you[k], them: c.traits[k], weight: w, agreement: a, points: 100 * w * (a - S0) / (S1 - S0) };
     });
     const raw = 100 * (S - S0) / (S1 - S0);
     const pct = Math.round(clamp(raw, 0, 100));
@@ -274,18 +298,43 @@
     const main = list[0];
     const runner = list.slice(1).find(x => x.char.universe !== main.char.universe) || list[1] || null;
     // growth: a good-enough match who is strong where this person is comparatively low
-    const lowest = F.FACET_KEYS.slice().sort((a, b) => profile.facets[a] - profile.facets[b]).slice(0, 4);
+    const yv = C.view(profile);
+    const lowest = F.FACET_KEYS.slice().sort((a, b) => yv[a] - yv[b]).slice(0, 4);
     const chosen = new Set([main.char.id, runner && runner.char.id]);
     let growth = null, growthScore = -1;
     list.forEach(x => {
       if (chosen.has(x.char.id) || x.pct < 35) return;
-      const gains = lowest.filter(k => x.char.traits[k] != null && x.char.traits[k] >= 3).map(k => clamp((x.char.traits[k] - profile.facets[k]) / 10, 0, 1));
+      const gains = lowest.filter(k => x.char.traits[k] != null && x.char.traits[k] >= 3).map(k => clamp((x.char.traits[k] - yv[k]) / 10, 0, 1));
       if (!gains.length) return;
       const g = 0.5 * (x.pct / 100) + 0.5 * F.mean(gains) * Math.min(1, gains.length / 2);
       if (g > growthScore){ growthScore = g; growth = Object.assign({}, x, { growthFacets: lowest.filter(k => x.char.traits[k] != null && x.char.traits[k] >= 3) }); }
     });
-    const opposite = list[list.length - 1] && list[list.length - 1].char.id !== main.char.id ? list[list.length - 1] : null;
+    const opposite = oppositeOf(list, main);
     return { main, runnerUp: runner, growth, opposite, count: list.length };
+  };
+
+  /* The opposite is the character who fits THIS person far worse than that character usually fits a quiz taker, not simply the lowest score.
+     The lowest score alone picked the same few extreme characters for nearly everyone (Shinji Ikari for 48% of simulated people, 101 distinct
+     characters in 3,000 people); read against each character's own typical fit it is 360 distinct characters, none above 3%.
+     The reference is 150 seeded quiz-like people drawn from DIM_CALIBRATION, built once on first use. */
+  let _fit = null;
+  const typicalFit = function(){
+    if (_fit) return _fit;
+    const R = C.roster(), rnd = F.seeded("opposite-reference"), keys = DIMENSIONS, N = 150, sum = {}, sq = {};
+    R.forEach(c => { sum[c.id] = 0; sq[c.id] = 0; });
+    for (let i = 0; i < N; i++){
+      const dims = {}; keys.forEach(d => { const q = DIM_CALIBRATION[d]; let u = 0; while (!u) u = rnd(); dims[d] = clamp(Math.round(q.m + Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()) * q.sd), -10, 10); });
+      const prof = F.normalizeProfile({ normDims: dims });
+      R.forEach(c => { const S = C.matchOne(prof, c).S; sum[c.id] += S; sq[c.id] += S * S; });
+    }
+    const out = {}; R.forEach(c => { const m = sum[c.id] / N; out[c.id] = { m, sd: Math.max(0.03, Math.sqrt(Math.max(0, sq[c.id] / N - m * m))) }; });
+    return (_fit = out);
+  };
+  const oppositeOf = function(list, main){
+    const ref = typeof DIM_CALIBRATION !== "undefined" && typeof DIMENSIONS !== "undefined" ? typicalFit() : null;
+    let best = null, bestV = Infinity;
+    list.forEach(x => { if (x.char.id === main.char.id) return; const v = ref ? (x.S - ref[x.char.id].m) / ref[x.char.id].sd : x.S; if (v < bestV){ bestV = v; best = x; } });
+    return best;
   };
 
   /* ---------------- confidence ---------------- */
@@ -311,7 +360,8 @@
   /* ---------------- area comparison (same yardstick for you and them) ---------------- */
   C.styleAffinity = function(profile, sig){
     const ks = Object.keys(sig); const tw = F.sum(ks.map(k => Math.abs(sig[k]))) || 1;
-    return ks.reduce((s, k) => s + Math.abs(sig[k]) / tw * agree(profile.facets[k], sig[k]), 0);   // -1..1
+    const yv = C.view(profile);
+    return ks.reduce((s, k) => s + Math.abs(sig[k]) / tw * agree(yv[k], sig[k]), 0);   // -1..1
   };
   C.userStyle = function(profile, areaKey){
     const area = C.AREA[areaKey];
@@ -397,7 +447,7 @@
       if (!them) return { area: area.key, label: area.label, available: false };
       const aff = C.styleAffinity(profile, them.sig);
       const evFacets = Object.keys(them.sig).sort((x, y) => Math.abs(them.sig[y]) - Math.abs(them.sig[x])).slice(0, 2);
-      const evidenceLine = evFacets.map(f => `${F.facetLabel(f).toLowerCase()}: you ${F.round1(profile.facets[f])}, ${nm} ${them.sig[f] > 0 ? "high" : "low"}`).join("; ");
+      const evidenceLine = evFacets.map(f => `${F.facetLabel(f).toLowerCase()}: you ${F.round1(C.view(profile)[f])}, ${nm} ${them.sig[f] > 0 ? "high" : "low"}`).join("; ");
       const v = verdict(aff, you.key === themKey);
       let text;
       if (you.key === themKey) text = `Your answers point the same way as ${nm} here: you tend to ${youStyle.you}, much as ${nm} ${them.they}.`;

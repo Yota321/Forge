@@ -27,8 +27,8 @@ function renderCompare(){
       <h2 aria-level="1" style="margin:10px 0 6px">Two Codes, One Read</h2>
       <p class="tagline" style="text-align:left;color:var(--text-muted)">Paste two Forge codes to see how the two of you actually line up. Everything decodes locally, right here in the browser.</p>
       <div class="compare-inputs" style="margin-top:20px">
-        <div><label for="codeA">Person A code</label><textarea id="codeA" placeholder="Name-PF4-...">${myCode}</textarea></div>
-        <div><label for="codeB">Person B code</label><textarea id="codeB" placeholder="Name-PF4-...">${prefillB}</textarea></div>
+        <div><label for="codeA">Person A code</label><textarea id="codeA" placeholder="Name-PF5-...">${myCode}</textarea></div>
+        <div><label for="codeB">Person B code</label><textarea id="codeB" placeholder="Name-PF5-...">${prefillB}</textarea></div>
       </div>
       <div class="cta-row" style="justify-content:flex-start;margin-top:18px">
         <button class="btn btn-primary" onclick="runCompare()">Compare</button>
@@ -86,13 +86,13 @@ function renderParty(){
       <h2 aria-level="1" style="margin:10px 0 6px">The Whole Group</h2>
       <p class="tagline" style="text-align:left;color:var(--text-muted)">Gather your people. Paste 3 to 10 Forge codes and find out who you'd be together: your team, your world, your story.</p>
       <div class="compare-inputs party-inputs" style="margin-top:20px">
-        <div><label for="partyCode0">Person 1</label><textarea id="partyCode0" placeholder="Name-PF4-...">${localStorage.getItem("pf_last_code") || ""}</textarea></div>
-        <div><label for="partyCode1">Person 2</label><textarea id="partyCode1" placeholder="Name-PF4-..."></textarea></div>
-        <div><label for="partyCode2">Person 3</label><textarea id="partyCode2" placeholder="Name-PF4-..."></textarea></div>
+        <div><label for="partyCode0">Person 1</label><textarea id="partyCode0" placeholder="Name-PF5-...">${localStorage.getItem("pf_last_code") || ""}</textarea></div>
+        <div><label for="partyCode1">Person 2</label><textarea id="partyCode1" placeholder="Name-PF5-..."></textarea></div>
+        <div><label for="partyCode2">Person 3</label><textarea id="partyCode2" placeholder="Name-PF5-..."></textarea></div>
       </div>
       <button class="btn btn-ghost" style="margin-top:12px" onclick="toggleMorePartySlots()" id="partyToggleBtn">+ Add up to 7 more people</button>
       <div id="extraPartySlots" class="hidden compare-inputs party-extra-inputs" style="margin-top:12px">
-        ${[3,4,5,6,7,8,9].map(i => `<div><label for="partyCode${i}">Person ${i + 1}</label><textarea id="partyCode${i}" placeholder="Name-PF4-..."></textarea></div>`).join("")}
+        ${[3,4,5,6,7,8,9].map(i => `<div><label for="partyCode${i}">Person ${i + 1}</label><textarea id="partyCode${i}" placeholder="Name-PF5-..."></textarea></div>`).join("")}
       </div>
       <div class="cta-row" style="justify-content:flex-start;margin-top:18px">
         <button class="btn btn-primary" onclick="runPartyCompare()">Compare Group</button>

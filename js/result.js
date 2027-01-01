@@ -502,7 +502,7 @@ function renderResult(){
           <div class="ingot-content">
             <div class="ingot-top">
               <div class="ingot-icon">${a.icon}</div>
-              <div class="ingot-confidence"><span class="val count-up" data-target="${r.confidence.confidencePct}" data-suffix="%">0%</span><span class="lbl">Result Confidence<button type="button" class="confidence-tip-btn" aria-label="What does Result Confidence mean?" onclick="event.stopPropagation()"><span aria-hidden="true">?</span><span class="confidence-tip-bubble" role="tooltip">Several nearby archetypes also scored highly. Higher values mean your result stood out more clearly.</span></button></span></div>
+              <div class="ingot-confidence"><span class="val count-up" data-target="${r.confidence.confidencePct}" data-suffix="%">0%</span><span class="lbl">Confidence<button type="button" class="confidence-tip-btn" aria-label="${r.consistency ? "About Confidence and Consistency" : "What does Confidence mean?"}" aria-describedby="confidenceTip" onclick="event.stopPropagation()" onkeydown="if(event.key==='Escape')this.blur()"><span class="confidence-tip-dot" aria-hidden="true">?</span><span class="confidence-tip-bubble" id="confidenceTip" role="tooltip">Several nearby archetypes also scored highly. Higher values mean your result stood out more clearly.${r.consistency ? `<span class="tip-consistency"><span class="tip-consistency-head"><span>Consistency</span> <strong>${r.consistency.pct}% ${r.consistency.label}</strong></span> How steadily your answers agreed with each other.</span>` : ""}</span></button></span></div>
             </div>
             <div class="archetype-eyebrow">Primary Archetype</div>
             <h2 class="ingot-name" aria-level="1">${splitArchetypeName(a.name)}</h2>
@@ -537,13 +537,10 @@ function renderResult(){
         <p>${a.description}</p>
         <p style="margin-top:10px">${r.subProfile}</p>
         <div class="tag-list" style="margin-top:14px">${a.strengths.map(s=>`<span class="tag">${s}</span>`).join("")}</div>
-        <div class="grid-2" style="margin-top:16px">
-          <div class="card"><h4>Match Confidence</h4><div class="stat-bar-track"><div class="stat-bar-fill" style="width:${r.confidence.confidencePct}%"></div></div><p style="margin-top:8px;font-size:12.5px;color:var(--text-dim)">How clearly ${a.name} beat the runner-up.</p></div>
-          <div class="card"><h4>Personality Stability</h4><div class="stat-bar-track"><div class="stat-bar-fill" style="width:${r.confidence.stabilityPct}%"></div></div><p style="margin-top:8px;font-size:12.5px;color:var(--text-dim)">How far ahead your top type is from the field overall.</p></div>
-        </div>
         ${(!isQuickRead && r.hidden.hiddenStrengths.length) ? `<div class="card" style="margin-top:12px"><h4>Hidden Strengths</h4><div class="tag-list">${r.hidden.hiddenStrengths.map(s=>`<span class="tag">${s}</span>`).join("")}</div><p style="margin-top:8px;font-size:12.5px;color:var(--text-dim)">Traits outside ${a.name}'s usual signature that showed up strongly anyway.</p></div>` : ""}
         `,
-        { span: "3of12", tint: "accent", className: "hero-summary", bigNumber: { val: `${r.confidence.confidencePct}%`, label: "Match confidence" } })}
+        { span: "3of12", tint: "accent", className: "hero-summary",
+          preview: `<div class="stat-preview"><div class="stat-preview-head"><span>Personality stability</span><b>${r.confidence.stabilityPct}%</b></div><div class="stat-bar-track" role="img" aria-label="Personality stability ${r.confidence.stabilityPct} percent"><div class="stat-bar-fill" style="width:${r.confidence.stabilityPct}%"></div></div><p>How far ahead your top type is from the field overall.</p></div>` })}
 
       ${resultDetailCard("traits", "chartBar", "Core Traits", `${topTrait[0]} leads at ${topTrait[1]}%.`,
         Object.entries(r.traits).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([k])=>k),
@@ -987,6 +984,7 @@ function renderResult(){
         (r.atlas.find(s => s.category === "Character") || r.atlas[0]).items.map(i => i.name || i.source),
         `
         <p class="center-note" style="text-align:left;margin-top:0">Matched from your archetype, soul, and measured dimensions against a local, curated atlas of characters, worlds, and real historical figures, not generated on the fly. Only categories with a genuinely confident match are shown.</p>
+        <p class="center-note" style="text-align:left"><a class="cx-link" href="character.html">Browse every character, shelved by movie, anime, game, TV, comic, book and myth</a></p>
         ${r.atlas.map(section => renderAtlasSection(section)).join("")}
         `,
         { span: "3of12", className: "media-match-card", tint: "coral" }) : ""}
@@ -1028,7 +1026,7 @@ function renderResult(){
         ${r.consistency ? `
         <div class="card" style="margin-top:12px">
           <div class="stat-val count-up" style="font-size:32px;text-align:center" data-target="${r.consistency.pct}" data-suffix="%">0%</div>
-          <p style="text-align:center;margin-top:6px">Answer Consistency &mdash; you answered consistently across multiple situations.</p>
+          <p style="text-align:center;margin-top:6px">Answer Consistency &mdash; ${r.consistency.label}</p>
           <p style="text-align:center;margin-top:6px;font-size:12px;color:var(--text-dim)">${r.consistency.note}</p>
         </div>` : ""}
         `,
@@ -1134,6 +1132,8 @@ function continueToFullAssessment(){
     try {
       const saved = JSON.parse(savedRaw);
       saved.pace = "balanced";
+      // the Quick Read already settled once, so ask at least five more
+      saved.resumeFloor = (saved.cursor || 0) + 5;
       localStorage.setItem(QUIZ_PROGRESS_KEY, JSON.stringify(saved));
       sessionStorage.removeItem("pf_resumable_quick_session");
       sessionStorage.setItem("pf_resume_quiz", "1");

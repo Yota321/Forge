@@ -25,13 +25,12 @@ const sxBoldLead = (text, name) => (name && String(text).indexOf(name) === 0) ? 
 const sxList = arr => (arr && arr.length) ? `<ul class="sx-bullets">${arr.map(t => `<li>${t}</li>`).join("")}</ul>` : "";
 const sxTags = arr => (arr && arr.length) ? `<div class="tag-list sx-tags">${arr.map(t => `<span class="tag">${t}</span>`).join("")}</div>` : "";
 function sxMoreList(more){ return (more && more.items && more.items.length) ? `<details class="sx-more"><summary>${more.title}</summary>${sxP(more.items)}</details>` : ""; }
-function sxEcho(text){ return text ? `<aside class="sx-echo sx-wide"><span class="sx-echo-icon" aria-hidden="true">🎭</span><p>${text}</p></aside>` : ""; }
+function sxEcho(text){ return text ? `<aside class="sx-echo sx-wide"><span class="sx-echo-icon" aria-hidden="true">${typeof BW !== "undefined" ? BW.icon("mask") : ""}</span><p>${text}</p></aside>` : ""; }
 
 /* The boxes. Every block of the article lives in one: a "card glass" (the app's own coloured bento card; js/global.js picks its tone so that
    neighbours differ), a "panel" (the plain dark/light card, for charts that need a known background), or a tile (a small box inside a card).
    Cards never nest inside cards, because the tone assigner colours only the outer one and the inner tiles borrow its shades. */
 const sxCard = (inner, cls, head) => inner ? `<div class="card glass sx-card ${cls || ""}">${head ? `<h3 class="sx-card-title" aria-level="3">${head}</h3>` : ""}${inner}</div>` : "";
-const sxPanel = (inner, cls, head) => inner ? `<div class="card sx-panel sx-card ${cls || ""}">${head ? `<h3 class="sx-card-title" aria-level="3">${head}</h3>` : ""}${inner}</div>` : "";
 const sxTile = (label, text, cls) => text ? `<div class="sx-tile ${cls || ""}">${label ? `<span class="sx-who">${label}</span>` : ""}<p>${text}</p></div>` : "";
 const sxTiles = (rows, cls) => rows.filter(r => r && r[1]).length ? `<div class="sx-tiles ${cls || ""}">${rows.filter(r => r && r[1]).map(r => sxTile(r[0], r[1], r[2])).join("")}</div>` : "";
 
@@ -70,8 +69,8 @@ function sxChapter(key, num, ch, inner, cls){
 function sxOverall(ch, ui){
   const rel = (ch.relations && ch.relations.length) ? sxCard(lensRelationsHTML(ch.relations), "sx-wide sx-rel-card") : "";
   return `${ch.meaning ? sxCard(`<p class="sx-pull">${ch.meaning}</p>`, "sx-wide sx-pull-card") : ""}
-    ${sxCard(ch.lifts.length ? sxList(ch.lifts) : "<p>Nothing dramatic. This pairing gets along by being different.</p>", "sx-lifts", "<span aria-hidden=\"true\">⬆</span> What lifts it")}
-    ${sxCard(ch.holds.length ? sxList(ch.holds) : "<p>Nothing in particular. Keep doing what you're doing.</p>", "sx-holds", "<span aria-hidden=\"true\">⚠</span> What holds it back")}${rel}`;
+    ${sxCard(ch.lifts.length ? sxList(ch.lifts) : "<p>Nothing dramatic. This pairing gets along by being different.</p>", "sx-lifts", `<span aria-hidden="true">${typeof BW !== "undefined" ? BW.icon("arrowUp", "sx-head-ico") : ""}</span> What lifts it`)}
+    ${sxCard(ch.holds.length ? sxList(ch.holds) : "<p>Nothing in particular. Keep doing what you're doing.</p>", "sx-holds", `<span aria-hidden="true">${typeof BW !== "undefined" ? BW.icon("alert", "sx-head-ico") : ""}</span> What holds it back`)}${rel}`;
 }
 function sxWhy(ch, ui){
   return `${sxProse(ch.paras, "Why it works")}${sxMoreCard(ch.more)}${ch.shared.length ? sxCard(sxTags(ch.shared), "sx-shared-card", "Strengths you share") : ""}${sxSections(ch.sections)}${sxQA(ch.qa)}`;
@@ -127,7 +126,8 @@ function sxCharacters(ch, ui){
   const shared = x.sharedSaid ? "" : sxCard(x.shared.length ? `<ul class="sx-checks">${x.shared.map(s => `<li>${obEsc(s.text)}</li>`).join("")}</ul>` : `<p>Very little on paper, which is why the crossover works.</p>`, "sx-shared-chars", "What they share");
   const differ = sxCard(x.differences.length ? sxList(x.differences.map(dd => obEsc(dd.text))) : `<p>No single big gap. They are alike almost everywhere.</p>`, "sx-differ-chars", "Where they differ most");
   const inter = x.interplay.length ? sxCard(`<ul class="sx-interplay">${x.interplay.map(i => `<li><b>${i.label}.</b> ${obEsc(i.text)}</li>`).join("")}</ul>`, "sx-wide", "How they would handle it") : "";
-  return `${twins}${cross}${shared}${differ}${inter}${sxDuo(d, ui, x)}`;
+  const hub = typeof BW !== "undefined" ? sxCard(`<div class="bw-hub-link"><span><b>Meet everyone you matched with.</b> Every character Forge compared you to, shelved by movie, anime, game, TV, comic, book and myth.</span><a class="btn btn-ghost btn-sm" href="${obEsc(cxHubUrl(ui.codeA))}">${ui.A}'s twins</a><a class="btn btn-ghost btn-sm" href="${obEsc(cxHubUrl(ui.codeB))}">${ui.B}'s twins</a></div>`, "sx-wide sx-hub-card") : "";
+  return `${twins}${cross}${shared}${differ}${inter}${sxDuo(d, ui, x)}${hub}`;
 }
 /* what kind of duo the two characters make, what they do well, where they struggle and where they would clash (why each person matches is on the character cards above) */
 function sxDuo(d, ui, x){
@@ -150,82 +150,154 @@ function sxEmblemMini(kind, id){
   return s ? `<span class="fx-mini" aria-hidden="true">${s}</span>` : "";
 }
 const sxCallout = (cls, head, text) => text ? `<div class="sx-callout sx-callout-${cls}"><span class="sx-who">${head}</span><p>${obEsc(text)}</p></div>` : "";
+/* ---------------- browse: the library in layers (shelves from js/browse-ui.js, categories from js/forge/browse.js) ---------------- */
+const sxBW = () => typeof BW !== "undefined" && !!(Forge.browse && Forge.story);
+const sxPeople = () => [{ normDims: storyUI.profileA.normDims, name: storyUI.A }, { normDims: storyUI.profileB.normDims, name: storyUI.B }];
+const sxFact = (icon, label, html) => html ? `<div class="bw-fact"><span class="bw-fact-label">${BW.icon(icon)}${label}</span><p>${html}</p></div>` : "";
+const sxFirstSentence = t => { const s = String(t || ""), m = /^(.{20,200}?[.!?])(\s|$)/.exec(s); return m ? m[1] : s.slice(0, 160); };
+let sxMetaCache = null;
+function sxMeta(kind){
+  if (!sxMetaCache) sxMetaCache = {};
+  if (!sxMetaCache[kind]){ const P = Forge.packs, list = kind === "worlds" ? P.merged("universes") : kind === "teams" ? P.merged("teams") : P.get("orgs"), m = {}; (list || []).forEach(e => { m[e.id] = e; }); sxMetaCache[kind] = m; }
+  return sxMetaCache[kind];
+}
+/* every shelf of one kind: rows -> [{ cat, rows }] -> a shelf per category, built when it is first opened (10 rows at a time) */
+function sxShelves(kind, rows, keyPrefix, rowHTML){
+  const groups = Forge.browse.group(kind, rows, r => r.id, r => r);
+  return groups.map(g => BW.shelf({ key: keyPrefix + g.cat.id, title: obEsc(g.cat.title), blurb: obEsc(g.cat.blurb), icon: g.cat.icon, count: g.rows.length, lazy: () => BW.pager(g.rows, 10, rowHTML) })).join("");
+}
+const sxBrowseBlock = (title, intro, shelves, id) => shelves ? `<h3 class="sx-band sx-wide"${id ? ` id="${id}"` : ""} aria-level="3">${title}</h3>${intro ? `<p class="bw-intro sx-wide">${intro}</p>` : ""}<div class="bw-shelves sx-wide">${shelves}</div>` : "";
+
 function sxWorldDepth(d){
   if (!d) return { side: "", foot: "" };
   const roles = d.roles.length ? `<h4 class="sx-mini" aria-level="4">The part each of you would play</h4><div class="sx-tiles">${d.roles.map(r => `<div class="sx-tile"><span class="sx-who">${obEsc(r.who)} · ${obEsc(r.title)}</span><p>${obEsc(r.text)}</p></div>`).join("")}</div>${d.gap ? `<p class="sx-fine">${obEsc(d.gap)}</p>` : ""}` : "";
-  return { side: roles, foot: `<div class="sx-callouts">${sxCallout("surv", d.strong ? "How you survive" : "How it could go wrong", d.survive)}${sxCallout("adv", "Your biggest advantage", d.advantage)}${sxCallout("chal", "Your biggest challenge", d.challenge)}</div>` };
+  return { side: roles, foot: "" };
 }
-function sxWorld(w, ui){
-  const C = Forge.characters, dp = sxWorldDepth(w.depth);
+/* One world. Summary first (why it fits, survival chance, your roles, biggest advantage, biggest challenge); the whole story only when opened.
+   o.open: the card inside an opened shelf row (no <details>, a lighter box). */
+function sxWorld(w, ui, o){
+  o = o || {};
+  const C = Forge.characters, d = w.depth, dp = sxWorldDepth(d), lvl = o.open ? 5 : 3;
   const feel = (w.feel && w.feel.length) ? `<div class="pe-feel sx-feel" aria-label="How this place feels">${w.feel.map(f => `<div class="pe-feel-row"><span>${f.key.charAt(0).toUpperCase() + f.key.slice(1)}</span>${cxSegs(f.level, "vibe", `${f.key}: ${f.word}`, 5)}</div>`).join("")}</div>` : "";
   const qs = w.qs.length ? `<h4 class="sx-mini" aria-level="4">Who would do what</h4><div class="sx-tiles sx-tiles-q">${w.qs.map(q => sxTile(q.q, q.tie ? q.text : sxBoldLead(q.text, q.winner))).join("")}</div>` : "";
-  return `<article class="card glass sx-card sx-world sx-wide" id="sx-w-${w.id}">
-    <header class="sx-head">${sxEmblem("worlds", w.id, 96)}<div class="sx-head-text"><p class="sx-kicker">${w.scope === "universe" ? "UNIVERSE" : "WORLD"} · ${obEsc(w.franchise)}</p><h3 class="sx-world-title" aria-level="3">${obEsc(w.title)}</h3></div></header>
-    <div class="sx-split">
-      <div class="sx-split-main"><p class="sx-world-intro">${w.intro}</p><p class="sx-story-text">${w.story.join(" ")}</p>${sxEcho(w.echo)}</div>
-      <div class="sx-split-side">${dp.side}</div>
-    </div>
-    ${dp.foot}${qs}
-    ${feel ? `<h4 class="sx-mini" aria-level="4">How it feels</h4>${feel}` : ""}
-    <details class="sx-more"><summary>About ${obEsc(w.name)}</summary>${w.blurb ? `<p>${w.blurb}</p>` : ""}<p>${w.why}</p>${sxTags((w.dominant || []).map(obEsc))}</details>
-    <p class="sx-links"><a class="cx-link" href="${obEsc(C.worldUrl(w.id, { code: ui.codeA }))}">Open this world for ${ui.A}</a> <span aria-hidden="true">·</span> <a class="cx-link" href="${obEsc(C.worldUrl(w.id, { code: ui.codeB }))}">for ${ui.B}</a></p>
-  </article>`;
+  const roles = (d && d.roles.length) ? d.roles.map(r => `<b>${obEsc(r.who)}</b>: ${obEsc(r.title)}`).join("<br>") : "";
+  const odds = d ? `<span class="bw-odds ${d.strong ? "is-strong" : "is-shaky"}">${d.strong ? "Good odds" : "Rough odds"}</span>${obEsc(d.survive)}` : "";
+  const facts = `<div class="bw-facts">${sxFact("star", "Why it fits", w.why)}${sxFact("pulse", "Survival chance", odds)}${sxFact("user", "Your roles", roles)}${sxFact("arrowUp", "Biggest advantage", d && d.advantage ? obEsc(d.advantage) : "")}${sxFact("alert", "Biggest challenge", d && d.challenge ? obEsc(d.challenge) : "")}</div>`;
+  const full = `${dp.side}${w.story.length ? `<p class="sx-story-text">${w.story.join(" ")}</p>` : ""}${sxEcho(w.echo)}${qs}${feel ? `<h4 class="sx-mini" aria-level="4">How it feels</h4>${feel}` : ""}${w.blurb ? `<p>${w.blurb}</p>` : ""}${sxTags((w.dominant || []).map(obEsc))}`;
+  const head = `<header class="sx-head">${sxEmblem("worlds", w.id, o.open ? 64 : 96)}<div class="sx-head-text"><p class="sx-kicker">${w.scope === "universe" ? "UNIVERSE" : "WORLD"} · ${obEsc(w.franchise)}</p><h3 class="sx-world-title" aria-level="${lvl}">${obEsc(w.title)}</h3></div></header>`;
+  const links = `<p class="sx-links"><a class="cx-link" aria-label="Open this world for ${ui.A} (${obEsc(w.name)})" href="${obEsc(C.worldUrl(w.id, { code: ui.codeA }))}">Open this world for ${ui.A}</a> <span aria-hidden="true">·</span> <a class="cx-link" aria-label="Open this world for ${ui.B} (${obEsc(w.name)})" href="${obEsc(C.worldUrl(w.id, { code: ui.codeB }))}">for ${ui.B}</a></p>`;
+  const more = o.open || !sxBW() ? `<div class="bw-full">${full}</div>` : `<details class="sx-more"><summary>Read the full story of ${obEsc(w.name)}</summary><div class="bw-full">${full}</div></details>`;
+  const body = `${head}${w.intro ? `<p class="sx-world-intro">${w.intro}</p>` : ""}${facts}${more}${links}`;
+  return o.open ? `<div class="bw-card sx-world" id="sx-w-${w.id}">${body}</div>` : `<article class="card glass sx-card sx-world sx-wide" id="sx-w-${w.id}">${body}</article>`;
+}
+function sxWorldRow(r, ui){
+  const meta = sxMeta("worlds")[r.id] || {};
+  return BW.item({ key: "cmp:w:" + r.id, title: obEsc(r.name), sub: obEsc(r.franchise) + (r.scope === "universe" ? " · universe" : ""), summary: obEsc(meta.blurb || ""), pct: r.pct, emblem: sxEmblem("worlds", r.id, 40),
+    lazy: () => { const p = sxPeople(), card = Forge.story.worldCardFor(activeLensId, p[0], p[1], r.id); return card ? sxWorld(card, ui, { open: true }) : `<p class="bw-empty">This world could not be built for this pair.</p>`; } });
 }
 function sxWorlds(ch, ui){
   if (!ch.cards.length) return `<p class="sx-wide">No world stood out for this pair.</p>`;
   const C = Forge.characters;
-  const also = ch.also.length ? sxCard(`<div class="tag-list">${ch.also.map(a => `<a class="tag cx-link-tag" href="${obEsc(C.worldUrl(a.id, { code: ui.codeA }))}">${sxEmblemMini("worlds", a.id)}${obEsc(a.name)}</a>`).join("")}</div>`, "sx-wide sx-also", "Also at home in") : "";
-  return `${ch.cards.map(w => sxWorld(w, ui)).join("")}${also}`;
+  if (!sxBW() || !ch.browse){
+    const also = ch.also.length ? sxCard(`<div class="tag-list">${ch.also.map(a => `<a class="tag cx-link-tag" href="${obEsc(C.worldUrl(a.id, { code: ui.codeA }))}">${sxEmblemMini("worlds", a.id)}${obEsc(a.name)}</a>`).join("")}</div>`, "sx-wide sx-also", "Also at home in") : "";
+    return `${ch.cards.map(w => sxWorld(w, ui)).join("")}${also}`;
+  }
+  const shown = new Set(ch.cards.map(w => w.id));
+  const shelves = sxShelves("worlds", ch.browse.filter(r => !shown.has(r.id)), "cmp:worlds:", r => sxWorldRow(r, ui));
+  return `<h3 class="sx-band sx-wide" aria-level="3">Where do you thrive?</h3>${ch.cards.map(w => sxWorld(w, ui)).join("")}${sxBrowseBlock("More worlds to explore", "Open a shelf, then a world, to see how the two of you would fare there.", shelves)}`;
 }
+
 function sxTeamDepth(d){
   if (!d) return "";
-  const fit = d.effective ? `<div class="sx-fit"><span class="sx-chip sx-chip-fit${d.effective.level}">${obEsc(d.effective.label)}</span>${d.effective.text ? `<p>${obEsc(d.effective.text)}</p>` : ""}${d.effective.note ? `<p class="sx-fine">${obEsc(d.effective.note)}</p>` : ""}</div>` : "";
   const who = sxTiles([["Who leads", obEsc(d.leads)], ["Who follows", obEsc(d.follows)]].concat(d.parts.map(p => [obEsc(p.who) + " · " + obEsc(p.label), obEsc(p.text)])));
-  return `<div class="sx-depth"><h4 class="sx-mini" aria-level="4">Who does what, for the two of you</h4>${who}<div class="sx-callouts">${sxCallout("chal", "Where friction appears", d.friction)}${sxCallout("out", "How outsiders would describe you", [d.outsiders, d.contrast].filter(Boolean).join(" "))}</div><h4 class="sx-mini" aria-level="4">How effective would it be?</h4>${fit}</div>`;
+  const fit = (d.effective && d.effective.note) ? `<p class="sx-fine">${obEsc(d.effective.note)}</p>` : "";
+  return `<div class="sx-depth"><h4 class="sx-mini" aria-level="4">Who does what, for the two of you</h4>${who}<div class="sx-callouts">${sxCallout("chal", "Where friction appears", d.friction)}${sxCallout("out", "How outsiders would describe you", [d.outsiders, d.contrast].filter(Boolean).join(" "))}</div>${fit}</div>`;
 }
 /* what a team is like from the inside (authored per team): who leads, who holds it together, how they work, what makes it function, where it breaks */
 function sxAbout(rows){
   return (rows && rows.length) ? `<h4 class="sx-mini" aria-level="4">About this team</h4>${sxTiles(rows.map(r => [obEsc(r.label), obEsc(r.text)]), "sx-about")}` : "";
 }
-/* organizations and factions the pair would suit: the culture, who thrives, and the part each of them would hold */
-function sxOrg(o){
-  const inside = [["How it feels inside", o.culture], ["How it is led", o.leadership], ["How people talk", o.communication], ["How disagreements go", o.conflict]].filter(r => r[1]);
-  const parts = (o.parts && o.parts.length) ? `<h4 class="sx-mini" aria-level="4">The part each of you would hold</h4><div class="sx-tiles sx-tiles-2">${o.parts.map(p => `<div class="sx-tile"><span class="sx-who">${p.who}</span><p><b>${obEsc(p.title)}</b></p></div>`).join("")}</div>${o.note ? `<p class="sx-fine">${obEsc(o.note)}</p>` : ""}` : "";
-  return `<article class="card glass sx-card sx-team sx-org" id="sx-o-${o.id}"><header class="sx-head">${sxEmblem("organizations", o.id, 96)}<div class="sx-head-text"><p class="sx-kicker">ORGANIZATION${o.franchise ? " · " + obEsc(o.franchise) : ""}</p><h3 class="sx-world-title" aria-level="3">${obEsc(o.name)}</h3></div></header>
-    ${o.blurb ? `<p class="sx-world-intro">${obEsc(o.blurb)}</p>` : ""}
-    <div class="sx-callouts">${sxCallout("adv", "What it rewards", o.rewards)}${sxCallout("chal", "Who struggles there", o.struggles)}</div>
-    ${parts}
-    ${inside.length ? `<h4 class="sx-mini" aria-level="4">Inside the organization</h4>${sxTiles(inside.map(r => [r[0], obEsc(r[1])]), "sx-about")}` : ""}</article>`;
+/* One team: its description, the role split, the chemistry and how effective it would be, with the rest behind a button. */
+function sxTeam(t, ui, o){
+  o = o || {};
+  const C = Forge.characters, d = t.depth, lvl = o.open ? 5 : 3;
+  const member = p => { const c = C.byId(p.id); return `<a class="sx-member" href="${obEsc(cxUrl(p.id, p.person === ui.A ? ui.codeA : ui.codeB))}"><span class="cx-card-portrait">${c ? C.portraitSVG(c, 56) : ""}</span><span class="sx-member-text"><span class="sx-who">${p.person}</span><b>${obEsc(p.character)}</b><em>${obEsc(p.role)}</em></span></a>`; };
+  const split = d ? [d.leads ? `<b>Leads:</b> ${obEsc(d.leads)}` : "", d.follows ? `<b>Follows:</b> ${obEsc(d.follows)}` : ""].filter(Boolean).join("<br>") : "";
+  const eff = (d && d.effective && d.effective.label) ? `<span class="sx-chip sx-chip-fit${d.effective.level}">${obEsc(d.effective.label)}</span> ${obEsc(sxFirstSentence(d.effective.text))}` : "";
+  const facts = `<div class="bw-facts">${sxFact("crew", "Role split", split)}${sxFact("heart", "Team chemistry", t.why)}${sxFact("pulse", "How effective", eff)}</div>`;
+  const seats = `<h4 class="sx-mini" aria-level="4">Where each of you would sit</h4><div class="sx-members">${t.pairing.map(member).join("")}</div>`;
+  const full = `${sxAbout(t.about)}${sxTeamDepth(d)}`;
+  const head = `<header class="sx-head">${sxEmblem("teams", t.id, o.open ? 64 : 96)}<div class="sx-head-text"><p class="sx-kicker">${obEsc(t.group || "TEAM")}${t.franchise && t.franchise !== t.group ? " · " + obEsc(t.franchise) : ""}</p><h3 class="sx-world-title" aria-level="${lvl}">${obEsc(t.name)}</h3></div></header>`;
+  const more = !full.trim() ? "" : (o.open || !sxBW()) ? `<div class="bw-full">${full}</div>` : `<details class="sx-more"><summary>See how this team would work</summary><div class="bw-full">${full}</div></details>`;
+  const body = `${head}<p class="sx-world-intro">${t.blurb}</p>${facts}${seats}${more}`;
+  return o.open ? `<div class="bw-card sx-team" id="sx-t-${t.id}">${body}</div>` : `<article class="card glass sx-card sx-team sx-wide" id="sx-t-${t.id}">${body}</article>`;
 }
-function sxOrgs(list){
-  return (list && list.length) ? `<h3 class="sx-band sx-wide" aria-level="3">Organizations where you would find your place</h3>${list.map(sxOrg).join("")}` : "";
+function sxTeamRow(r, ui){
+  const meta = sxMeta("teams")[r.id] || {};
+  return BW.item({ key: "cmp:t:" + r.id, title: obEsc(r.name), sub: obEsc(r.group || r.franchise) + (r.size ? " · " + r.size + " members" : ""), summary: obEsc(meta.blurb || ""), pct: r.pct, emblem: sxEmblem("teams", r.id, 40),
+    lazy: () => { const p = sxPeople(), card = Forge.story.teamCardFor(activeLensId, p[0], p[1], r.id, partyRanker); return card ? sxTeam(card, ui, { open: true }) : `<p class="bw-empty">This team could not be built for this pair.</p>`; } });
+}
+/* organizations and factions the pair would suit: what it rewards, who struggles there, the part each would hold, and the culture inside */
+function sxOrg(o, ui, opt){
+  opt = opt || {};
+  const inside = [["How it feels inside", o.culture], ["How it is led", o.leadership], ["How people talk", o.communication], ["How disagreements go", o.conflict]].filter(r => r[1]);
+  const parts = (o.parts && o.parts.length) ? o.parts.map(p => `<b>${p.who}</b>: ${obEsc(p.title)}`).join("<br>") + (o.note ? `<br><span class="sx-fine">${obEsc(o.note)}</span>` : "") : "";
+  const facts = `<div class="bw-facts">${sxFact("star", "What it rewards", obEsc(o.rewards))}${sxFact("alert", "Who struggles there", obEsc(o.struggles))}${sxFact("user", "The part each of you would hold", parts)}</div>`;
+  const full = inside.length ? sxTiles(inside.map(r => [r[0], obEsc(r[1])]), "sx-about") : "";
+  const head = `<header class="sx-head">${sxEmblem("organizations", o.id, opt.open ? 64 : 96)}<div class="sx-head-text"><p class="sx-kicker">ORGANIZATION${o.franchise ? " · " + obEsc(o.franchise) : ""}</p><h3 class="sx-world-title" aria-level="${opt.open ? 5 : 3}">${obEsc(o.name)}</h3></div></header>`;
+  const more = !full ? "" : (opt.open || !sxBW()) ? `<div class="bw-full">${full}</div>` : `<details class="sx-more"><summary>Inside ${obEsc(o.name)}</summary><div class="bw-full">${full}</div></details>`;
+  const body = `${head}${o.blurb ? `<p class="sx-world-intro">${obEsc(o.blurb)}</p>` : ""}${facts}${more}`;
+  return opt.open ? `<div class="bw-card sx-org" id="sx-o-${o.id}">${body}</div>` : `<article class="card glass sx-card sx-team sx-org sx-wide" id="sx-o-${o.id}">${body}</article>`;
+}
+function sxOrgRow(r, ui){
+  const meta = sxMeta("orgs")[r.id] || {};
+  return BW.item({ key: "cmp:o:" + r.id, title: obEsc(r.name), sub: obEsc(r.franchise || r.group), summary: obEsc(meta.blurb || ""), pct: r.pct, emblem: sxEmblem("organizations", r.id, 40),
+    lazy: () => { const p = sxPeople(), card = Forge.story.orgCardFor(activeLensId, p[0], p[1], r.id); return card ? sxOrg(card, ui, { open: true }) : `<p class="bw-empty">This organization could not be built for this pair.</p>`; } });
+}
+function sxOrgs(ch, ui){
+  const list = ch.orgs || [];
+  if (!list.length) return "";
+  if (!sxBW() || !ch.orgsBrowse) return `<h3 class="sx-band sx-wide" id="sx-orgs" aria-level="3">Where would you belong?</h3>${list.map(o => sxOrg(o, ui)).join("")}`;
+  const shown = new Set(list.map(o => o.id));
+  const shelves = sxShelves("orgs", ch.orgsBrowse.filter(r => !shown.has(r.id)), "cmp:orgs:", r => sxOrgRow(r, ui));
+  return `<h3 class="sx-band sx-wide" id="sx-orgs" aria-level="3">Where would you belong?</h3>${list.map(o => sxOrg(o, ui)).join("")}${sxBrowseBlock("More places to belong", "Academies, factions, guilds, houses and agencies, and the part each of you would hold in them.", shelves)}`;
 }
 function sxTeams(ch, ui){
-  const C = Forge.characters;
   const roles = sxCard(sxTiles(ch.roles.map(r => [r.label, r.shared ? r.text : sxBoldLead(r.text, r.who)])), "sx-wide sx-roles", "Wherever you land, here is how the roles split");
-  const member = p => { const c = C.byId(p.id); return `<a class="sx-member" href="${obEsc(cxUrl(p.id, p.person === ui.A ? ui.codeA : ui.codeB))}"><span class="cx-card-portrait">${c ? C.portraitSVG(c, 56) : ""}</span><span class="sx-member-text"><span class="sx-who">${p.person}</span><b>${obEsc(p.character)}</b><em>${obEsc(p.role)}</em></span></a>`; };
-  const cards = ch.cards.map(t => `<article class="card glass sx-card sx-team sx-wide" id="sx-t-${t.id}"><header class="sx-head">${sxEmblem("teams", t.id, 96)}<div class="sx-head-text"><p class="sx-kicker">${obEsc(t.group || "TEAM")}${t.franchise && t.franchise !== t.group ? " · " + obEsc(t.franchise) : ""}</p><h3 class="sx-world-title" aria-level="3">${obEsc(t.name)}</h3></div></header>
-      <div class="sx-split">
-        <div class="sx-split-main"><p class="sx-world-intro">${t.blurb}</p>${t.why ? `<p class="sx-story-text">${t.why}</p>` : ""}<h4 class="sx-mini" aria-level="4">Where each of you would sit</h4><div class="sx-members">${t.pairing.map(member).join("")}</div></div>
-        <div class="sx-split-side">${sxAbout(t.about)}</div>
-      </div>${sxTeamDepth(t.depth)}</article>`).join("");
-  return `${cards || "<p class=\"sx-wide\">No team stood out for this pair.</p>"}${sxOrgs(ch.orgs)}${roles}`;
+  const featured = ch.cards.length ? ch.cards.map(t => sxTeam(t, ui)).join("") : "<p class=\"sx-wide\">No team stood out for this pair.</p>";
+  let browse = "";
+  if (sxBW() && ch.browse){
+    const shown = new Set(ch.cards.map(t => t.id));
+    browse = sxBrowseBlock("More teams to join", "Open a shelf, then a team, to see where each of you would sit.", sxShelves("teams", ch.browse.filter(r => !shown.has(r.id)), "cmp:teams:", r => sxTeamRow(r, ui)));
+  }
+  return `<h3 class="sx-band sx-wide" aria-level="3">Teams that would have a place for you</h3>${featured}${browse}${sxOrgs(ch, ui)}${roles}`;
 }
 function sxStories(ch){ return ch.items.map(s => sxCard(`<p class="sx-story-text">${s.story.join(" ")}</p>`, "sx-story", `<span aria-hidden="true">${s.icon}</span> ${s.title}`)).join(""); }
-function sxSitCard(s){
-  return `<article class="card sx-sit sx-sit-${s.band}" data-sit="${s.id}"><div class="sx-sit-top"><span class="sx-sit-icon" aria-hidden="true">${s.icon}</span><span class="sx-chip sx-chip-${s.band}">${s.label}</span></div><h3 class="sx-sit-title" aria-level="3">${s.title}</h3>${s.world ? `<p class="scn-world">${s.world}</p>` : ""}<p>${s.text}</p>${s.plays ? `<details class="sx-more sx-play"><summary>How each of you would play it</summary><p>${obEsc(s.plays)}</p></details>` : ""}</article>`;
+/* One situation: a row (kind icon, title, short intro, outcome label and a one-line outcome) that opens into the full explanation. */
+function sxSitItem(s, cat){
+  const plays = Array.isArray(s.plays) ? (s.plays[0] || "") : (s.plays || "");
+  const full = `<p>${s.text}</p>${plays ? `<h4 class="sx-mini" aria-level="5">How each of you would play it</h4><p>${obEsc(plays)}</p>` : ""}`;
+  const where = s.world ? " · " + obEsc(s.world) : "";
+  return BW.item({ key: "cmp:sit:" + s.id, cls: "bw-sit sx-sit-" + s.band, attrs: `data-sit="${s.id}"`, icon: cat.icon, title: s.title, sub: obEsc(cat.title) + where, summary: obEsc(sxFirstSentence(s.text)), tag: s.label, tagCls: "is-" + s.band, html: full });
 }
-function sxSituationsGrid(ch){
+function sxSituationsBrowse(ch){
   const c = ch.counts || {};
   const tally = c.g != null ? `<div class="sx-tally sx-wide" aria-label="How the situations split"><span class="sx-tally-chip sx-tally-g"><b>${c.g}</b> you'd thrive</span><span class="sx-tally-chip sx-tally-m"><b>${c.m}</b> you'd manage</span><span class="sx-tally-chip sx-tally-r"><b>${c.r}</b> you'd struggle (hilariously)</span></div>` : "";
-  return `${tally}<div class="sx-sit-grid sx-wide" id="sxSitGrid">${ch.items.map(sxSitCard).join("")}</div>
-    <div class="sx-sit-foot sx-wide"><span id="sxSitCount" aria-live="polite">Page ${ch.round + 1} of ${ch.rounds} · ${ch.total} situations</span>${ch.rounds > 1 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="sxMoreSituations()">Show me different situations</button>` : ""}</div>`;
+  const catOf = s => Forge.browse.category("situations", Forge.browse.categoryOf("situations", s.id, s));
+  const first = (ch.items || []).slice(0, 3).map(s => sxSitItem(s, catOf(s))).join("");
+  const order = { great: 0, good: 1, rough: 2 };
+  const all = (ch.all || []).slice().sort((a, b) => (order[a.band] - order[b.band]) || (a.id < b.id ? -1 : 1));
+  const groups = Forge.browse.group("situations", all, s => s.id, s => s);
+  /* the texts are built the first time any shelf is opened (Forge.story.situationsAll), not stored in the article */
+  let full = null; const textOf = id => { if (!full){ const p = sxPeople(); full = {}; Forge.story.situationsAll(activeLensId, p[0], p[1]).forEach(x => { full[x.id] = x; }); } return full[id]; };
+  const shelves = groups.map(g => BW.shelf({ key: "cmp:sit:" + g.cat.id, title: obEsc(g.cat.title), blurb: obEsc(g.cat.blurb), icon: g.cat.icon, count: g.rows.length, lazy: () => BW.pager(g.rows, 10, s => sxSitItem(Object.assign({}, s, textOf(s.id) || {}), g.cat)) })).join("");
+  return `${tally}${first ? `<h3 class="sx-band sx-wide" aria-level="3">Three to start with</h3><div class="bw-list sx-wide" id="sxSitStart">${first}</div>` : ""}${sxBrowseBlock("Every situation, by kind", `All ${ch.total} of them, shelved by the kind of trouble. Open one to see how it would go.`, shelves)}`;
 }
 function sxSituations(ch, ui){
   const practice = (ch.practice && ch.practice.length) ? `<h3 class="sx-band sx-wide" aria-level="3">And in the everyday</h3>${sxSections(ch.practice)}` : "";
   const acts = (ch.activities && ch.activities.length) ? sxCard(sxTiles(ch.activities.map(a => [a.label, a.text])), "sx-wide", "Your perfect plans") : "";
   const work = ch.workStyle ? sxTwo("How each of you works", ch.workStyle.a, ch.workStyle.b, ui, ch.workStyle.same) : "";
-  return `${sxEcho(ch.echo)}${sxSituationsGrid(ch)}${practice}${acts}${work}`;
+  return `${sxEcho(ch.echo)}${sxBW() && ch.all ? sxSituationsBrowse(ch) : ""}${practice}${acts}${work}`;
 }
 /* The ending is the narrator closing the book: a few pages of advice and facts that came with the report, then one personal last page written from this pair's own
    report (Forge.story.depth.finale). No statistics, no second score, no buttons after it. */
@@ -298,7 +370,7 @@ function renderStoryHTML(art, ui, lensId){
       <p class="eyebrow accent">${art.lens.eyebrow}</p>
       <p class="sx-hero-names">${ui.A} <span aria-hidden="true">×</span> ${ui.B}</p>
       <div class="lens-score" role="img" aria-label="${obEsc(art.lens.name)} compatibility: ${art.hero.score} percent, ${art.hero.band}"><span class="lens-score-num count-up" data-target="${art.hero.score}" data-suffix="">0</span><span class="lens-score-pct">%</span></div>
-      <p class="lens-score-word">${obEsc(art.lens.name)} compatibility <span aria-hidden="true">·</span> ${art.hero.band}</p>
+      <p class="lens-score-word"><span class="sr-only">${obEsc(art.lens.name)} </span>Compatibility <span aria-hidden="true">·</span> ${art.hero.band}</p>
       <h2 class="sx-headline" aria-level="2">${art.hero.headline}</h2>
       <p class="lens-vibe"><span aria-hidden="true">${ui.duo.iconA}</span> ${ui.archA.name} <span aria-hidden="true">×</span> <span aria-hidden="true">${ui.duo.iconB}</span> ${ui.archB.name} <span aria-hidden="true">·</span> <b>${ui.duo.title}</b></p>
       <div class="lens-tabs sx-readas" role="group" aria-label="Read this pair as">${lenses.map(l => `<button type="button" class="lens-tab" aria-pressed="${l.id === lensId}" onclick="switchCompareLens('${l.id}')"><span class="lens-tab-name"><span aria-hidden="true">${l.icon}</span> ${obEsc(l.name)}</span></button>`).join("")}</div>
@@ -327,6 +399,7 @@ function mountLensResult(out, lensId, opts){
   const built = sxArticle(lensId);
   if (!built.art){ mountCompareFallback(out); return; }
   storyArt = built.art; storyUI = built.ui;
+  sxMetaCache = null; if (typeof BW !== "undefined") BW.reset();
   out.innerHTML = renderStoryHTML(built.art, built.ui, lensId);
   if (typeof initCountUps === "function") initCountUps(out);
   drawCompareRadars();
@@ -342,8 +415,22 @@ function sxSetActive(key){
 }
 function sxMarkScenario(id, open){
   sxActiveScenario = id || null;
-  document.querySelectorAll(".sx-sit").forEach(c => c.classList.toggle("is-active", !!id && c.dataset.sit === id));
-  if (id && open){ const c = document.querySelector('.sx-sit[data-sit="' + id + '"] .sx-play'); if (c) c.open = true; }
+  document.querySelectorAll(".bw-sit").forEach(c => c.classList.toggle("is-active", !!id && c.dataset.sit === id));
+  if (id && open) sxRevealScenario(id);
+}
+/* open the shelf and the row that hold a situation (Back from a character page returns to the one that was open); long shelves are paged, so page on until it is there */
+function sxRevealScenario(id){
+  if (typeof BW === "undefined" || !storyArt) return;
+  const find = () => document.querySelector('.bw-sit[data-sit="' + id + '"]');
+  let el = find();
+  if (!el){
+    const s = (storyArt.chapters.situations.all || []).find(x => x.id === id); if (!s) return;
+    const cat = Forge.browse.categoryOf("situations", id, s), btn = document.querySelector('[data-bw-key="cmp:sit:' + cat + '"]');
+    if (!btn) return;
+    BW.toggle(btn, true, true);
+    for (let n = 0; n < 8 && !(el = find()); n++){ const more = document.getElementById(btn.getAttribute("aria-controls")).querySelector("[data-bw-more]"); if (!more) break; more.click(); }
+  }
+  if (el){ const b = el.querySelector(".bw-item-btn"); if (b) BW.toggle(b, true, true); el.classList.add("is-active"); }
 }
 function sxTrack(out, presetChapter){
   if (sxScrollFn){ window.removeEventListener("scroll", sxScrollFn); sxScrollFn = null; }
@@ -354,10 +441,10 @@ function sxTrack(out, presetChapter){
   sxScrollFn = () => { if (!queued){ queued = true; requestAnimationFrame(update); } };
   window.addEventListener("scroll", sxScrollFn, { passive: true });
   if (presetChapter) sxSetActive(presetChapter); else update();
-  // opening a scenario's play-through makes it the active one
+  // opening a situation makes it the active one
   if (!out.dataset.sxToggle){
     out.dataset.sxToggle = "1";
-    out.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("sx-play") && d.open){ const card = d.closest(".sx-sit"); if (card) sxMarkScenario(card.dataset.sit, false); } }, true);
+    out.addEventListener("click", e => { const it = e.target.closest && e.target.closest(".bw-sit"); if (it && e.target.closest(".bw-item-btn")) setTimeout(() => { const b = it.querySelector(".bw-item-btn"); if (b && b.getAttribute("aria-expanded") === "true") sxMarkScenario(it.dataset.sit, false); }, 0); });
   }
   if (sxActiveScenario) sxMarkScenario(sxActiveScenario, true);
 }
@@ -379,20 +466,6 @@ function sxGo(id){
   el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
   const h = el.querySelector("h2"); if (h){ h.setAttribute("tabindex", "-1"); try{ h.focus({ preventScroll: true }); } catch(e){ /* ignore */ } }
 }
-function sxMoreSituations(){
-  if (!storyArt || !storyUI) return;
-  sxActiveScenario = null;
-  click(380);
-  const cur = storyArt.chapters.situations;
-  const next = Forge.story.nextSituations(activeLensId, { normDims: storyUI.profileA.normDims, name: storyUI.A }, { normDims: storyUI.profileB.normDims, name: storyUI.B }, cur.round + 1, storyArt.chapters.worlds.cards.map(w => w.id));
-  storyRound = next.round;
-  cur.items = next.items; cur.round = next.round; cur.rounds = next.rounds; cur.total = next.total;
-  const grid = document.getElementById("sxSitGrid"), cnt = document.getElementById("sxSitCount");
-  if (grid) grid.innerHTML = cur.items.map(sxSitCard).join("");
-  if (cnt) cnt.textContent = `Page ${cur.round + 1} of ${cur.rounds} · ${cur.total} situations`;
-  if (grid){ grid.classList.remove("sx-sit-in"); void grid.offsetWidth; grid.classList.add("sx-sit-in"); }
-}
-
 /* Rebuild a finished result without the picker or the loading screen (used when navigation returns to Compare, see nav.js). */
 function restoreCompareResult(lensId, relId, round, chapter, scenario){
   const out = document.getElementById("compareOut"), A = document.getElementById("codeA"), B = document.getElementById("codeB");

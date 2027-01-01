@@ -153,7 +153,7 @@
     s.minAdaptive = s.maxQuestions = s.plan.length;
     s.assessmentKind = "targeted";
     s.meta = Object.assign({}, opts.meta || {}, { resultDepth: depth });
-    s.targeted = { priorDims: Object.assign({}, profile.dims), priorConf, priorOverall: profile.confidence.overall, nPrior, targets: plan.targets.map(t => t.dim),
+    s.targeted = { priorDims: Object.assign({}, profile.fullDims || profile.dims), priorConf, priorOverall: profile.confidence.overall, nPrior, targets: plan.targets.map(t => t.dim),
       questionIds: plan.questionIds.slice(), priorCode: profile.profileCode, priorTs: profile.timestamp, createdAt: Date.now() };
     return s;
   };
@@ -163,9 +163,9 @@
     const tg = session.targeted; const out = {};
     DIMENSIONS.forEach(d => {
       const prior = F.num(tg.priorDims[d], 0), nNew = touches(session, d);
-      if (!nNew){ out[d] = F.clampRaw(prior); return; }
+      if (!nNew){ out[d] = clampFullDim(prior); return; }
       const sumNew = F.num(session.dims[d], 0), nP = tg.nPrior[d] || 4;
-      out[d] = F.clampRaw(nP / (nP + nNew) * (prior + sumNew));
+      out[d] = clampFullDim(nP / (nP + nNew) * (prior + sumNew));
     });
     return out;
   };

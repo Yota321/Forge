@@ -128,8 +128,8 @@ function renderNameScreen(){
 
           <button class="btn btn-primary" onclick="confirmName()">Continue &rarr;</button>
           <div class="ns-divider">OR</div>
-          <button class="btn btn-ghost" onclick="click(360);startQuiz('')">Skip for now</button>
-          <p class="ns-skip-note">You can also skip this and stay anonymous.</p>
+          <button class="btn btn-ghost" onclick="skipNameStep()">Skip for now</button>
+          <p class="ns-skip-note">Skips the name and the optional details, and keeps you anonymous. You still choose how deep to go.</p>
         </div>
       </div>
     </div>
@@ -204,6 +204,14 @@ function toggleExtraDetails(){
 // every onboarding step handler a safe no-op if called out of turn,
 // regardless of what triggers the extra call — a double click, a
 // double-fired event, or anything else.
+/* "Skip for now" only skips what is optional: the name and the two optional "about you" screens. It never starts the assessment for you
+   and never picks a length: the next screen is still "Choose your depth" and then the privacy confirmation. */
+function skipNameStep(){
+  if (!document.getElementById("nameScreen")) return;
+  pendingName = "";
+  click(360);
+  renderExperienceScreen();
+}
 function confirmName(){
   if (!document.getElementById("nameScreen")) return;
   pendingName = document.getElementById("nameField").value.trim();
@@ -291,7 +299,7 @@ function renderExperienceScreen(){
         </div>
         <div class="ns-panel-body ns-panel-body--wide">
           <h2 aria-level="1">Choose your <span class="accent-text">depth.</span></h2>
-          <p>One choice, then straight into the assessment.</p>
+          <p>One choice, then the assessment. Balanced is selected because most people choose it; pick another if you prefer.</p>
 
           <div class="ob-section">
             <span class="ns-label">How deep do you want to go?</span>
@@ -401,7 +409,7 @@ function confirmBegin(){
 
 /* =========================================================================
    FORGE - QUIZ
-   Part of quiz.html: the 35-50 question adaptive quiz (re-rendered in
+   Part of quiz.html: the adaptive quiz (re-rendered in
    place per question), through the brief 'forging' transition that
    computes the result and hands off to result.html.
    ========================================================================= */
@@ -648,15 +656,16 @@ function renderQuiz(){
   if (!session){ session = new QuizSession(Date.now() % 100000, pendingName); }
   const q = session.current();
   if (!q){ renderForging(); return; }
-  const { current, total, max } = session.progress();
-  // Every pace is the same continuously-adaptive engine now, just with a
-  // narrower or wider [min, max] range (see PACE_BOUNDS) - "total" itself
-  // can extend at any point as confidence evolves, for every pace, so
-  // the percentage is always measured against this session's own fixed
-  // ceiling (max) rather than the current estimate, which would otherwise
-  // visibly jump backward the instant the assessment grows by a question.
+  const { current, max } = session.progress();
+  // ONE progress system, and it never states a total it cannot promise. Every pace is the same continuously-adaptive engine with a
+  // [min, max] range (PACE_BOUNDS); the assessment may end anywhere in that range as soon as the read is clear, so the only honest
+  // total is the ceiling: "Question 18 of up to 50". The bar uses the same two numbers. (It used to show "01 / 20" next to a
+  // percentage of 50: two different denominators.)
   const modeLabel = session.pace === "quick" ? "Quick Read" : session.pace === "deep" ? "Deep Dive" : "Balanced";
-  const pctDone = Math.round((current / max) * 100);
+  const qNow = current + 1, lo = Math.min(session.minAdaptive || max, max);
+  const rangeLabel = lo >= max ? `${max} questions` : `${lo} to ${max} questions`;
+  const progressText = `Question ${qNow} of up to ${max}`;
+  const barPct = Math.min(100, Math.round((qNow / max) * 100));
   const existing = session.currentAnswer();
   // Answers always come in threes (see the question data). A/B/C map
   // straight to the three entrance directions: a=left, b=bottom, c=right.
@@ -665,10 +674,11 @@ function renderQuiz(){
   root.innerHTML = `
     <div class="container lp-topbar-wrap">${topBar(true)}</div>
     <div class="qz-wide">
-      <div class="qz-progress2">
-        <span class="qz-progress2-num"><span class="accent">${String(current + 1).padStart(2, "0")}</span> <span class="dim">/ ${Math.max(total, current + 1)}</span></span>
+      <div class="qz-progress2" role="progressbar" aria-label="Assessment progress" aria-valuemin="1" aria-valuemax="${max}" aria-valuenow="${qNow}" aria-valuetext="${progressText}">
+        <span class="qz-progress2-num"><span class="sr-only">Question </span><span class="accent">${qNow}</span> <span class="dim">of up to ${max}</span></span>
       </div>
-      <div class="qz-progress2-meta" style="text-align:center; margin-bottom:8px;">${modeLabel} &bull; <span class="count-up" data-target="${pctDone}" data-suffix="%">0%</span></div>
+      <div class="qz-bar" aria-hidden="true"><span style="width:${barPct}%"></span></div>
+      <div class="qz-progress2-meta" style="text-align:center; margin-bottom:8px;">${modeLabel} &bull; ${rangeLabel}</div>
       <div class="qz-question2" id="qzQuestion" role="heading" aria-level="1">${q.text}</div>
       <div class="qz-cards" id="answerRow" role="listbox" aria-label="Answer options">
         ${q.options.map((opt, i) => `
@@ -686,7 +696,6 @@ function renderQuiz(){
   `;
   spawnAmbience();
   attachKeyHandler();
-  initCountUps(root);
   // Desktop: B rises from below and settles first (the anchor
   // grounding); A/C follow 80ms later sliding in from their own side —
   // "pieces assembling around the center." Mobile: the cards are just a

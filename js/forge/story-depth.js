@@ -103,7 +103,7 @@
     // the part nobody naturally plays: the world's most-needed slot that nobody took
     const open = Object.keys(SLOT).filter(s => !usedS.has(s) && wd.roles[s]).sort((a, b) => slotNeed(needs, b) - slotNeed(needs, a))[0];
     const openName = open ? lcl(wd.roles[open][0]).replace(/^the\s+/, "") : "";
-    const gap = open ? H.once(ctx, H.pickBy([`Nobody naturally plays the ${openName}, and in ${u.name} that is the part you would miss first.`, `The ${openName} chair stays empty in ${u.name}: you would have to share it, or borrow a friend.`], seed + "|gap")) : "";
+    const gap = open ? H.once(ctx, H.pickBy([`Nobody naturally plays the ${openName}, and in ${u.name} that is the part you would miss first.`, `The ${openName.replace(/\s+chair$/i, "")} chair stays empty in ${u.name}: you would have to share it, or borrow a friend.`], seed + "|gap")) : "";
 
     // the pair's strongest and weakest need in this world; a facet already used by an earlier world card is passed over, so the cards differ
     const ks = needKeys(needs).map(k => ({ k, w: needs[k], s: supply(ctx, k, needs[k]) }));
@@ -224,7 +224,7 @@
       return { o, ks, cov: ks.reduce((t, k) => t + supply(ctx, k, o.needs[k]) * Math.abs(o.needs[k]), 0) / tot };
     });
   };
-  S.depth.orgs = function(ctx, n, avoid){
+  S.depth.orgs = function(ctx, n, avoid, only){   // only: [ids] builds exactly those cards (the browse shelves open one on demand), skipping the one-per-franchise rule
     const fit = S.depth.orgFit(ctx); if (!fit.length) return [];
     // the same variety adjustment Party and the world / team ranking use (pack-variety.js), so no organization wins for everyone
     const E = F.experience, fp = [ctx.fa, ctx.fb].map(f => FK().map(k => Math.round(f[k] * 2)).join(",")).sort().join("|");
@@ -232,6 +232,7 @@
     const rows = fit.map(r => Object.assign(r, { v: adj ? adj("orgs", r.o.id, r.cov) : r.cov + 0.6 * (H.hashStr(ctx.seedKey + "|org|" + r.o.id) % 1000) / 1000 })).sort((a, b) => b.v - a.v);
     const seenF = new Set(), seenG = new Set(), picked = [];
     rows.forEach(r => {
+      if (only){ if (only.indexOf(r.o.id) >= 0) picked.push(r); return; }
       if (picked.length >= (n || 3)) return;
       const f = r.o.franchise || r.o.name, g = r.o.group || f;
       if (seenF.has(f) || seenG.has(g)) return;
@@ -255,6 +256,15 @@
       const text = k => (o[k] ? H.once(ctx, o[k]) || "" : "");
       return { id: o.id, name: o.name, franchise: o.franchise || "", group: o.group || "", blurb: text("blurb"), rewards: text("rewards"), struggles: text("struggles"), parts, culture: text("culture"), leadership: text("leadership"), communication: text("communication"), conflict: text("conflict"), note };
     });
+  };
+
+  /* every organization, ranked the way the three cards are (the same variety adjustment), for the browse shelves: { id, name, franchise, group, pct } */
+  S.depth.orgsAll = function(ctx){
+    const fit = S.depth.orgFit(ctx);
+    const E = F.experience, fp = [ctx.fa, ctx.fb].map(f => FK().map(k => Math.round(f[k] * 2)).join(",")).sort().join("|");
+    const adj = E && E.variety ? E.variety(fp) : null;
+    return fit.map(r => ({ id: r.o.id, name: r.o.name, franchise: r.o.franchise || "", group: r.o.group || "", v: adj ? adj("orgs", r.o.id, r.cov) : r.cov, pct: Math.max(0, Math.min(100, Math.round((r.cov + 10) * 5))) }))
+      .sort((a, b) => b.v - a.v).map(({ v, ...rest }) => rest);
   };
 
   /* ------------------------------------------------------------ situations: how each person would play one */

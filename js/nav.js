@@ -46,11 +46,11 @@
         g.fields[el.id] = (el.type === "checkbox" || el.type === "radio") ? !!el.checked : String(el.value || "").slice(0, 4000);
       });
       const tabs = [...document.querySelectorAll('[role="tab"]')]; g.tabs = tabs.findIndex(t => t.getAttribute("aria-selected") === "true");
-      document.querySelectorAll('[aria-expanded="true"]').forEach((el, i) => { if (!el.closest(".top-bar, .modal-overlay, .nav-menu")) g.expanded.push(domIndex(el)); });
+      document.querySelectorAll('[aria-expanded="true"]').forEach((el, i) => { if (!el.closest(".top-bar, .modal-overlay, .nav-menu") && !el.hasAttribute("data-bw")) g.expanded.push(domIndex(el)); });
     } catch(e){ /* best effort */ }
     return g;
   }
-  const expandables = () => [...document.querySelectorAll("[aria-expanded]")].filter(el => !el.closest(".top-bar, .modal-overlay, .nav-menu"));
+  const expandables = () => [...document.querySelectorAll("[aria-expanded]")].filter(el => !el.closest(".top-bar, .modal-overlay, .nav-menu") && !el.hasAttribute("data-bw"));   // browse shelves (js/browse-ui.js) remember their own open state
   const domIndex = el => expandables().indexOf(el);
   function genericRestore(g){
     if (!g) return;

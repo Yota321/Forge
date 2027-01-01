@@ -173,10 +173,12 @@
   /* ranked: one character ranking per person ([{ char, pct }]). Returns every team that fits, best first (each with its person -> member pairing). */
   function teamRank(names, ranked, agg, adj, tables){
     const n = names.length;
+    /* who is listed first must never decide the team: equal-% candidates are ordered by what the PERSON is (a hash of their own ranking), not by their position in the list */
+    const pk = ranked.map(rl => rl.slice(0, 60).reduce((h, x) => { const s = x.char.id + ":" + x.pct; for (let j = 0; j < s.length; j++) h = (h * 31 + s.charCodeAt(j)) >>> 0; return h; }, 7));
     const teams = P().merged("teams").map(t => {
       const cand = [];
       ranked.forEach((rl, i) => t.members.forEach(m => { const hit = rl.find(x => x.char.id === m); if (hit) cand.push({ i, m, pct: hit.pct, char: hit.char }); }));
-      cand.sort((a, b) => b.pct - a.pct);
+      cand.sort((a, b) => (b.pct - a.pct) || (pk[a.i] - pk[b.i]) || (a.m < b.m ? -1 : a.m > b.m ? 1 : 0) || (a.i - b.i));
       const usedP = new Set(), usedM = new Set(), pairing = [];
       cand.forEach(c => { if (usedP.has(c.i) || usedM.has(c.m)) return; usedP.add(c.i); usedM.add(c.m); pairing.push(c); });
       // anyone left over still counts for their closest member at a discount (a team can be bigger or smaller than the group)

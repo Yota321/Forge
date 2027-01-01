@@ -5,7 +5,8 @@
 
    SCORE CONVENTIONS (the only ones used by Forge engines)
    -------------------------------------------------------
-   RAW      -10..+10   engine.js normDims. The ONLY stored representation.
+   RAW      -10..+10   engine.js normDims. What every facet, chart and comparison reads.
+   FULL     -10..+25   engine.js fullDims, stored in the profile code. Read by archetype matching only.
    PCT       0..100    toPct(raw). Display + percent-style outputs.
    UNIT      0..1      toUnit(raw). Weighted blends / probabilities.
    BIPOLAR  -1..+1     toBipolar(raw). Signed similarity / difference maths.
@@ -139,6 +140,22 @@ var Forge = (typeof globalThis !== "undefined" ? globalThis : window).Forge = (t
   };
   F.FACET_KEYS = Object.keys(F.FACETS);
 
+  /* ---------------- FACET_CALIBRATION: where quiz takers sit on each facet ----------------
+     Real quiz takers cluster tightly (a facet's spread is 1-2.5 points) around baselines the question bank sets, while the character roster uses
+     the whole -10..10 range (spread 2.3-4.5). Matching raw facets against character traits therefore only ever reached the characters near the
+     crowd: 182 of 462 were anyone's best match in 11,000 simulated people, and one "opposite" (Shinji Ikari) was chosen for 79% of them.
+     characters.js reads a person against the roster through this table (toRosterScale), so "stands out" means the same on both sides.
+     Re-fit with .claude/Test/reach/fit-calibration.js (the reachability test fails if it drifts from the live quiz). */
+  /* FCAL:BEGIN */
+  F.FACET_CALIBRATION = {
+    explore:{m:3.6,sd:1.7}, invent:{m:3.1,sd:1.6}, analysis:{m:4.1,sd:1.8}, structure:{m:4.4,sd:1.9},
+    initiative:{m:3.5,sd:1.6}, persist:{m:2.8,sd:1.8}, warmth:{m:4.5,sd:2.0}, social:{m:1.5,sd:1.6},
+    humor:{m:1.5,sd:1.2}, autonomy:{m:5.6,sd:2.4}, steadiness:{m:0.9,sd:1.4}, flex:{m:3.6,sd:1.8},
+    boldness:{m:3.6,sd:1.8}, trust:{m:3.2,sd:2.4}, compete:{m:3.3,sd:2.0}, patience:{m:2.5,sd:2.1},
+    optimism:{m:2.6,sd:1.6}
+  };
+  /* FCAL:END */
+
   F.facetValue = function(dims, key){
     const f = F.FACETS[key];
     if (!f) return 0;
@@ -252,6 +269,9 @@ var Forge = (typeof globalThis !== "undefined" ? globalThis : window).Forge = (t
     const decoded = code && typeof decodeCode === "function" ? decodeCode(code) : null;
     out.ok = true; out.errors = [];
     out.dims = dims;
+    // the code keeps how far past +10 a trait went
+    out.fullDims = {};
+    dimList().forEach(d => { out.fullDims[d] = dims[d] === 10 && decoded && decoded.fullDims ? Math.max(10, decoded.fullDims[d]) : dims[d]; });
     out.facets = F.computeFacets(dims);
     out.profileCode = code;
     out.profileVersion = decoded && decoded.version ? "PF" + decoded.version : (src.pfVersion || (src.version ? "PF" + src.version : null));
@@ -264,7 +284,7 @@ var Forge = (typeof globalThis !== "undefined" ? globalThis : window).Forge = (t
     // archetype: recomputed from dims (single source of truth, same as engine's freshenDecoded)
     try{
       if (typeof matchArchetype === "function"){
-        const m = matchArchetype(dims);
+        const m = matchArchetype(out.fullDims);
         out.archetype = { id: m.primary.id, name: m.primary.name };
         out.runnerUp = m.runnerUp ? { id: m.runnerUp.id, name: m.runnerUp.name } : null;
         out.ranking = m.ranked.slice(0, 3).map(r => ({ id: r.archetype.id, name: r.archetype.name, score: F.round1(r.score) }));

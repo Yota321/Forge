@@ -82,11 +82,9 @@ function emptyDims(){
 /* ---- Question bank -----------------------------------------------------
    10 clusters x 20 questions = 200 authored scenarios. Every question has
    exactly 3 answers, each nudging 3-5 dimensions by -2..+2.
-   The adaptive engine (see engine.js) asks a fixed 15-question core set
-   first (CORE_QUESTION_IDS), then two batches of 10 chosen by
-   information value against the accumulated answers (16-35), then
-   continues one question at a time only if confidence isn't there yet,
-   up to 45 total. Adding more questions to any cluster array just grows
+   The adaptive engine (see QuizSession) opens with a short fixed
+   calibration set, then picks one question at a time by information value
+   until the read is settled. Adding more questions to any cluster array just grows
    the pool the adaptive stages pick from; no other code needs to change.
 ------------------------------------------------------------------------- */
 
@@ -108,8 +106,8 @@ function emptyDims(){
    (computeQuestionInfoValue still picks the single best question among
    whatever is currently unlocked). "validates":"dim" (was "validates" in
    v2.0 too) re-measures a dimension an earlier, differently-themed
-   question already touched, feeding _checkValidation()'s contradiction
-   tracking unchanged from v2.0. */
+   question already touched, feeding the contradiction count in
+   computeAnswerSignals(). */
 const QUESTION_BANK = {
 
   fun: [
@@ -137,16 +135,16 @@ const QUESTION_BANK = {
     options:[
       { text:"The power to be unbeatable at anything you attempt today", d:{competitiveness:2,confidence:1,drive:1}, reason:"Choosing dominance over convenience or insight, even temporarily, is a specific tell about what winning means to you.", tradeoff:"Gains an edge, at the cost of the insight the other path here would have offered instead.", reveals:["Measures the situation by whether they're winning", "Backs their own judgment under pressure", "Pushes toward the outcome even under resistance"], tags:["competitive","bold"] },
       { text:"The power to know exactly what anyone is really thinking", d:{curiosity:2,logic:1,trust:-1}, reason:"Trading other people's privacy for total insight into them reveals how much uncertainty about others actually bothers you.", tradeoff:"Gains insight, at the cost of closeness.", reveals:["Chooses exploration over certainty", "Relies on logic over instinct", "Withholds trust until it's proven"], tags:["curious","analytical"] },
-      { text:"The power to undo any one mistake, just for today", d:{planning:1,resilience:-1,emotionalStability:1}, reason:"Wanting a safety net rather than power or knowledge suggests risk-aversion runs deeper than it usually shows.", tradeoff:"Gains preparedness, at the cost of forward motion.", reveals:["Prepares rather than improvising", "Lets a setback actually land before moving on", "Keeps a level head when things get tense"], tags:["cautious"] } ]},
+      { text:"The power to undo any one mistake, just for today", d:{planning:1,resilience:-1,emotionalStability:1}, reason:"Wanting a safety net rather than power or knowledge suggests risk-aversion runs deeper than it usually shows.", tradeoff:"Gains preparedness, at the cost of forward motion.", reveals:["Prepares rather than improvising", "Protects against a worse outcome over a better one", "Keeps a level head when things get tense"], tags:["cautious"] } ]},
   { id:"f03", text:"You get cast, without warning, as the protagonist of the last movie you watched.", illustration:"masks", type:"fun", tone:"playful", difficulty:"light", purpose:"Tests instinct toward control versus improvisation when suddenly thrust into unfamiliar stakes.", measures:["leadership","adaptability","risk"], validates:null, unlockConditions:{anyTags:["adventurous","bold","curious"]},
     options:[
       { text:"Try to improve on the character's choices as you go", d:{confidence:2,leadership:1,creativity:1}, reason:"Assuming you can outperform a story already written shows a specific confidence in your own judgment over the established plan.", tradeoff:"Gains conviction, at the cost of the consistency the other path here would have offered instead.", reveals:["Acts before being fully sure", "Takes the lead without being asked", "Builds a new option instead of picking a given one"], tags:["bold","competitive"] },
       { text:"Follow the plot exactly, it clearly worked out fine before", d:{discipline:2,patience:1,planning:1}, reason:"Trusting a proven path over your own improvisation, even where the outcome is already known, reflects real risk-aversion.", tradeoff:"Gains consistency, at the cost of the conviction the other path here would have offered instead.", reveals:["Holds a personal standard even without anyone watching", "Tolerates discomfort rather than forcing resolution", "Structures uncertainty before acting"], tags:["cautious","pragmatist"] },
-      { text:"Immediately go off-script and see what happens instead", d:{risk:2,curiosity:2,adaptability:-1}, reason:"Choosing the unknown over a guaranteed outcome purely out of curiosity is a genuine risk-seeking impulse.", tradeoff:"Gains upside, at the cost of flexibility.", reveals:["Accepts uncertainty in exchange for upside", "Chooses exploration over certainty", "Holds the original plan despite new information"], tags:["adventurous","curious"] } ]},
+      { text:"Immediately go off-script and see what happens instead", d:{risk:2,curiosity:2,adaptability:-1}, reason:"Choosing the unknown over a guaranteed outcome purely out of curiosity is a genuine risk-seeking impulse.", tradeoff:"Gains upside, at the cost of flexibility.", reveals:["Accepts uncertainty in exchange for upside", "Chooses exploration over certainty", "Improvises rather than preparing"], tags:["adventurous","curious"] } ]},
   { id:"f04", text:"You're handed a time machine that only works once, for exactly one hour, anywhere in your own past.", illustration:"clock", type:"fun", tone:"playful", difficulty:"medium", purpose:"A single-use wish forces a real priority between correction, closure, and reliving.", measures:["persistence","emotionalStability","openMindedness"], validates:null, unlockConditions:{anyTags:["reflective","idealist"]},
     options:[
       { text:"Go fix the one decision you still regret", d:{persistence:2,discipline:1,emotionalStability:-1}, reason:"Spending your only hour on correction rather than reliving good moments shows regret outweighs nostalgia for you.", tradeoff:"Gains follow-through, at the cost of composure.", reveals:["Keeps going after the initial effort stops paying off", "Holds a personal standard even without anyone watching", "Lets the moment's weight actually register"], tags:["idealist","reflective"] },
-      { text:"Go relive one perfect, ordinary hour you didn't appreciate enough", d:{optimism:2,kindness:1,openMindedness:1}, reason:"Choosing appreciation over correction reveals a instinct to savor rather than fix.", tradeoff:"Gains ease, at the cost of the follow-through the other path here would have offered instead.", reveals:["Expects things to work out", "Softens a hard truth to protect someone", "Stays open to being wrong"], tags:["warm","reflective"] },
+      { text:"Go relive one perfect, ordinary hour you didn't appreciate enough", d:{optimism:2,kindness:1,openMindedness:1}, reason:"Choosing appreciation over correction reveals an instinct to savor rather than fix.", tradeoff:"Gains ease, at the cost of the follow-through the other path here would have offered instead.", reveals:["Expects things to work out", "Softens a hard truth to protect someone", "Stays open to being wrong"], tags:["warm","reflective"] },
       { text:"Use it to warn your past self about something big coming", d:{planning:2,responsibility:1,risk:-1}, reason:"Prioritizing prevention over either fixing or savoring the past shows a forward-looking, risk-averse instinct even when looking backward.", tradeoff:"Gains preparedness, at the cost of upside.", reveals:["Structures uncertainty before acting", "Takes ownership even when it costs them", "Protects against a worse outcome over a better one"], tags:["cautious","analytical"] } ]},
   { id:"f05", text:"You're offered a role as the villain in a story where the villain is clearly, deliberately, the more interesting character.", illustration:"masks", type:"fun", tone:"playful", difficulty:"light", purpose:"Reads comfort with being disliked in exchange for being memorable.", measures:["confidence","independence","openMindedness"], validates:null, unlockConditions:{anyTags:["bold","independent","competitive"]},
     options:[
@@ -200,7 +198,7 @@ const QUESTION_BANK = {
       { text:"Hand it to someone else, you'd rather not be the one people judge", d:{socialEnergy:-1,independence:1,confidence:-1}, reason:"Declining a low-stakes spotlight moment entirely is a small but real data point about comfort with being watched.", tradeoff:"Gains autonomy, at the cost of engagement.", reveals:["Chooses distance over engagement", "Chooses self-reliance over relying on others", "Lets doubt slow down a decision"], tags:["cautious"] } ]},
   { id:"f15", text:"You can permanently trade your sense of humor for guaranteed, unshakeable confidence in everything you do.", illustration:"masks", type:"fun", tone:"light", difficulty:"medium", purpose:"Forces a tradeoff between two genuinely likeable traits rather than trait versus flaw.", measures:["humor","confidence","openMindedness"], validates:"confidence", unlockConditions:{anyTags:["playful","bold"]},
     options:[
-      { text:"Take the trade, confidence opens more doors than humor ever has", d:{confidence:2,drive:1,humor:-2}, reason:"Willingly giving up something genuinely valued for a different, more instrumentally useful trait is a real priority signal.", tradeoff:"Gains conviction, at the cost of levity.", reveals:["Acts before being fully sure", "Takes the moment seriously rather than lightly", "Keeps moving rather than settling"], tags:["pragmatist","bold"] },
+      { text:"Take the trade, confidence opens more doors than humor ever has", d:{confidence:2,drive:1,humor:-2}, reason:"Willingly giving up something genuinely valued for a different, more instrumentally useful trait is a real priority signal.", tradeoff:"Gains conviction, at the cost of levity.", reveals:["Acts before being fully sure", "Lets the moment's weight actually register", "Keeps moving rather than settling"], tags:["pragmatist","bold"] },
       { text:"Refuse, humor is too close to who you actually are to trade away", d:{humor:1,openMindedness:1,independence:1}, reason:"Protecting a trait purely because it feels core to identity, even against a strong incentive, shows real self-continuity matters more than optimization.", tradeoff:"Gains levity, at the cost of the conviction the other path here would have offered instead.", reveals:["Uses humor to navigate the moment", "Reconsiders a position when given a reason to", "Trusts their own judgment over consensus"], tags:["independent","loyal"] },
       { text:"Ask if you can trade only half, you'd rather not lose either fully", d:{planning:1,logic:1,drive:-1}, reason:"Trying to negotiate rather than accept the binary reveals discomfort with fully sacrificing either trait.", tradeoff:"Gains preparedness, at the cost of momentum.", reveals:["Structures uncertainty before acting", "Relies on logic over instinct", "Chooses ease over pushing further"], tags:["analytical","cautious"] } ]},
   { id:"f16", text:"You're told you can become fluent in any single subject overnight, but everyone will assume you've always known it, with no credit for the shortcut.", illustration:"lightbulb", type:"fun", tone:"light", difficulty:"medium", purpose:"Tests whether recognition or capability is the actual draw behind wanting to learn something.", measures:["curiosity","confidence","independence"], validates:null, unlockConditions:{anyTags:["curious","competitive"]},
@@ -290,7 +288,7 @@ const QUESTION_BANK = {
     options:[
       { text:"Overhaul it completely and try something new", d:{adaptability:2,openMindedness:1,creativity:1}, reason:"Abandoning a long routine at the first real sign it's failing shows low attachment to habit for its own sake.", tradeoff:"Gains flexibility, at the cost of the stability the other path here would have offered instead.", reveals:["Adjusts course rather than forcing a plan through", "Reconsiders a position when given a reason to", "Reaches for an unconventional solution"], tags:["adventurous","curious"] },
       { text:"Tweak it slightly and give it more time first", d:{patience:2,discipline:1,planning:1}, reason:"Preferring incremental adjustment over overhaul reflects real investment in what's already been built.", tradeoff:"Gains stability, at the cost of the flexibility the other path here would have offered instead.", reveals:["Lets a situation play out before intervening", "Follows through on principle rather than convenience", "Prepares rather than improvising"], tags:["pragmatist","cautious"] },
-      { text:"Keep doing it exactly the same, it'll probably sort itself out", d:{discipline:1,persistence:1,adaptability:-1}, reason:"Sticking with a visibly failing routine anyway is a genuine, specific resistance to change, not just inertia.", tradeoff:"Gains consistency, at the cost of flexibility.", reveals:["Holds a personal standard even without anyone watching", "Keeps going after the initial effort stops paying off", "Holds the original plan despite new information"], tags:["independent"] } ]},
+      { text:"Keep doing it exactly the same, it'll probably sort itself out", d:{discipline:1,persistence:1,adaptability:-1}, reason:"Sticking with a visibly failing routine anyway is a genuine, specific resistance to change, not just inertia.", tradeoff:"Gains consistency, at the cost of flexibility.", reveals:["Holds a personal standard even without anyone watching", "Keeps going after the initial effort stops paying off", "Holds a position rather than reconsidering it"], tags:["independent"] } ]},
   { id:"e06", text:"You're most of the way through something slow and tedious when you realize there was a much easier way to do it, and there's no time left to start over properly.", illustration:"maze", type:"everyday", tone:"light", difficulty:"light", purpose:"Tests reaction to wasted effort: sunk cost versus pure forward optimization.", measures:["logic","emotionalStability","persistence"], validates:null, unlockConditions:{anyTags:["analytical","pragmatist"]},
     options:[
       { text:"Switch immediately, no point finishing the slow way now", d:{logic:2,adaptability:1,persistence:-1}, reason:"Abandoning invested effort the moment a better path appears shows low sunk-cost attachment.", tradeoff:"Gains clarity, at the cost of follow-through.", reveals:["Reasons through a situation before acting", "Changes approach when the situation shifts", "Knows when to stop rather than pushing further"], tags:["analytical","pragmatist"] },
@@ -448,7 +446,7 @@ const QUESTION_BANK = {
     options:[
       { text:"Start actively trying to break the pattern next time it comes up", d:{discipline:2,persistence:1,selfAwareness:1}, reason:"Moving from noticing to actively intervening shows self-awareness translating into real behavioral effort.", tradeoff:"Gains consistency, at the cost of the room to be wrong the other path here would have offered instead.", reveals:["Holds a personal standard even without anyone watching", "Keeps going after the initial effort stops paying off", "Notices their own patterns in real time"], tags:["idealist","analytical"] },
       { text:"Just note it and accept it as part of how you operate", d:{selfAwareness:1,openMindedness:1,discipline:-1}, reason:"Choosing acceptance over correction, once the pattern is named, reflects comfort with your own defaults rather than a drive to optimize them.", tradeoff:"Gains self-knowledge, at the cost of consistency.", reveals:["Names an uncomfortable truth about themselves", "Stays open to being wrong", "Lets a standard slide when it's inconvenient"], tags:["independent","reflective"] },
-      { text:"Feel a little frustrated that you keep doing it anyway", d:{emotionalStability:-1,selfAwareness:1,resilience:-1}, reason:"Recognizing the pattern without yet managing to change it, and being bothered by that gap, is an honest, specific tension.", tradeoff:"Gains self-knowledge, at the cost of composure.", reveals:["Lets the moment's weight actually register", "Notices their own patterns in real time", "Lets a setback actually land before moving on"], tags:["intense"] } ]},
+      { text:"Feel a little frustrated that you keep doing it anyway", d:{emotionalStability:-1,selfAwareness:1,resilience:-1}, reason:"Recognizing the pattern without yet managing to change it, and being bothered by that gap, is an honest, specific tension.", tradeoff:"Gains self-knowledge, at the cost of composure.", reveals:["Lets the moment's weight actually register", "Notices their own patterns in real time", "Tolerates discomfort rather than forcing resolution"], tags:["intense"] } ]},
   { id:"r05", text:"You consider what you actually want your life to look like in ten years, honestly, not the impressive version.", illustration:"compass", type:"reflective", tone:"philosophical", difficulty:"medium", purpose:"Separates genuine desire from performed ambition.", measures:["drive","independence","optimism"], validates:null, unlockConditions:{anyTags:["reflective","idealist"]},
     options:[
       { text:"Something quiet and stable, closer to home than you'd admit out loud", d:{patience:1,kindness:1,drive:-1}, reason:"Admitting the honest answer is smaller and calmer than the expected ambitious one is a real, vulnerable disclosure.", tradeoff:"Gains stability, at the cost of momentum.", reveals:["Tolerates discomfort rather than forcing resolution", "Chooses someone else's comfort over their own convenience", "Chooses ease over pushing further"], tags:["independent","warm"] },
@@ -486,7 +484,7 @@ const QUESTION_BANK = {
       { text:"You'd probably just watch how people treat someone they don't recognize", d:{curiosity:2,empathy:1,selfAwareness:1}, reason:"Using anonymity to observe rather than to indulge shows curiosity about others outweighing personal escape.", tradeoff:"Gains insight, at the cost of the upside the other path here would have offered instead.", reveals:["Follows a question rather than letting it go", "Reads the emotional stakes before acting", "Names an uncomfortable truth about themselves"], tags:["curious","reflective"] } ]},
   { id:"r12", text:"You think about whether you trust your gut instinct or your careful reasoning more, when they genuinely disagree.", illustration:"scales", type:"reflective", tone:"serious", difficulty:"medium", purpose:"Direct self-theory question about decision-making trust.", measures:["logic","confidence","risk"], validates:"logic", unlockConditions:{anyTags:["analytical","bold"]},
     options:[
-      { text:"Your gut, it's been right often enough to earn that trust", d:{confidence:2,risk:1,logic:-1}, reason:"Explicitly trusting instinct over deliberate reasoning, and being able to justify why, shows a real, earned confidence in intuition.", tradeoff:"Gains conviction, at the cost of clarity.", reveals:["Acts before being fully sure", "Chooses the less certain, more interesting path", "Trusts feeling over evidence"], tags:["bold","independent"] },
+      { text:"Your gut, it's been right often enough to earn that trust", d:{confidence:2,risk:1,logic:-1}, reason:"Explicitly trusting instinct over deliberate reasoning, and being able to justify why, shows a real, earned confidence in intuition.", tradeoff:"Gains conviction, at the cost of clarity.", reveals:["Acts before being fully sure", "Chooses the less certain, more interesting path", "Leans on instinct over analysis"], tags:["bold","independent"] },
       { text:"Your reasoning, gut feelings have led you wrong too often", d:{logic:2,discipline:1,risk:-1}, reason:"Distrusting instinct specifically because of past errors shows a reasoning preference built from experience, not just temperament.", tradeoff:"Gains clarity, at the cost of upside.", reveals:["Reasons through a situation before acting", "Follows through on principle rather than convenience", "Chooses the safer, more certain path"], tags:["analytical","cautious"] },
       { text:"It depends on how much time you actually have to decide", d:{adaptability:2,planning:1,logic:1}, reason:"Making the choice conditional on circumstance rather than picking a permanent default shows a flexible decision framework.", tradeoff:"Gains flexibility, at the cost of the conviction the other path here would have offered instead.", reveals:["Changes approach when the situation shifts", "Prepares rather than improvising", "Reasons through a situation before acting"], tags:["pragmatist","curious"] } ]},
   { id:"r13", text:"Think about which feels better: someone genuinely depending on you, or needing no one at all.", illustration:"anchor", type:"reflective", tone:"serious", difficulty:"medium", purpose:"Direct self-report on dependency orientation.", measures:["independence","kindness","socialEnergy"], validates:"independence", unlockConditions:{anyTags:["warm","independent"]},
@@ -527,7 +525,7 @@ const QUESTION_BANK = {
   { id:"r20", text:"You think about whether you actually enjoy the process of working toward a goal, or mostly just want to already be finished.", illustration:"hourglass", type:"reflective", tone:"serious", difficulty:"medium", purpose:"Tests process-orientation versus pure outcome-orientation.", measures:["persistence","drive","patience"], validates:"persistence", unlockConditions:{anyTags:["competitive","independent"]},
     options:[
       { text:"You genuinely enjoy the middle part, the working-toward is half the appeal", d:{persistence:2,patience:1,drive:1}, reason:"Genuine enjoyment of the process, not just tolerance of it, shows persistence is intrinsically rewarding, not just endured.", tradeoff:"Gains follow-through, at the cost of the autonomy the other path here would have offered instead.", reveals:["Keeps going after the initial effort stops paying off", "Tolerates discomfort rather than forcing resolution", "Pushes toward the outcome even under resistance"], tags:["idealist","independent"] },
-      { text:"Honestly, you mostly just want to already be on the other side of it", d:{drive:2,patience:-1,persistence:-1}, reason:"Admitting the process itself holds little appeal is an honest, specific outcome-first motivational profile.", tradeoff:"Gains momentum, at the cost of stability.", reveals:["Pushes toward the outcome even under resistance", "Moves to resolve tension quickly", "Knows when to stop rather than pushing further"], tags:["competitive","bold"] },
+      { text:"Honestly, you mostly just want to already be on the other side of it", d:{drive:2,patience:-1,persistence:-1}, reason:"Admitting the process itself holds little appeal is an honest, specific outcome-first motivational profile.", tradeoff:"Gains momentum, at the cost of stability.", reveals:["Pushes toward the outcome even under resistance", "Acts rather than waiting it out", "Knows when to stop rather than pushing further"], tags:["competitive","bold"] },
       { text:"It depends entirely on whether you chose the goal yourself", d:{independence:1,drive:1,adaptability:1}, reason:"Making enjoyment conditional on ownership of the goal, rather than the goal itself, reveals autonomy as the real driver.", tradeoff:"Gains autonomy, at the cost of the follow-through the other path here would have offered instead.", reveals:["Trusts their own judgment over consensus", "Pushes toward the outcome even under resistance", "Adjusts course rather than forcing a plan through"], tags:["independent","analytical"] } ]},
   { id:"r21", text:"You consider whether the people who know you best would describe you the same way you'd describe yourself.", illustration:"mirror", type:"reflective", tone:"serious", difficulty:"medium", purpose:"Tests perceived alignment between self-image and how you're actually seen.", measures:["selfAwareness","confidence","socialEnergy"], validates:"selfAwareness", unlockConditions:{anyTags:["reflective","warm"]},
     options:[
@@ -712,7 +710,7 @@ const QUESTION_BANK = {
     options:[
       { text:"Try to figure out which one anyway, even knowing you'll never really know", d:{curiosity:2,persistence:1,emotionalStability:-1}, reason:"Pursuing an explicitly unresolvable question anyway shows a real discomfort with unexamined uncertainty.", tradeoff:"Gains insight, at the cost of composure.", reveals:["Follows a question rather than letting it go", "Sees something through past the easy stopping point", "Feels the disruption rather than absorbing it quietly"], tags:["curious","intense"] },
       { text:"Let it go, all of them still feel like yours either way", d:{emotionalStability:2,openMindedness:1,independence:1}, reason:"Treating authenticity of feeling as more important than provable authenticity of origin shows a specific, settled philosophy of self.", tradeoff:"Gains composure, at the cost of the insight the other path here would have offered instead.", reveals:["Keeps a level head when things get tense", "Stays open to being wrong", "Chooses self-reliance over relying on others"], tags:["independent","idealist"] },
-      { text:"Quietly hope it's the hardest one, that would almost be a relief", d:{selfAwareness:1,resilience:1,optimism:-1}, reason:"Wishing the false memory is specifically the most painful one reveals which part of your past you'd most want to not be real.", tradeoff:"Gains self-knowledge, at the cost of ease.", reveals:["Notices their own patterns in real time", "Recovers forward rather than dwelling", "Names the real cost rather than softening it"], tags:["reflective","intense"] } ]},
+      { text:"Quietly hope it's the hardest one, that would almost be a relief", d:{selfAwareness:1,resilience:1,optimism:-1}, reason:"Wishing the false memory is specifically the most painful one reveals which part of your past you'd most want to not be real.", tradeoff:"Gains self-knowledge, at the cost of ease.", reveals:["Notices their own patterns in real time", "Recovers forward rather than dwelling", "Names an uncomfortable truth about themselves"], tags:["reflective","intense"] } ]},
   { id:"w09", text:"Every choice you've ever made turns out to have been genuinely, provably the only one you could have made, no free will at all.", illustration:"puzzle", type:"weird", tone:"philosophical", difficulty:"heavy", purpose:"Tests emotional and moral reaction to determinism made suddenly, personally certain.", measures:["responsibility","emotionalStability","openMindedness"], validates:null, unlockConditions:{anyTags:["analytical","reflective"]},
     options:[
       { text:"It changes very little, you'd still make the same choices the same way", d:{discipline:2,independence:1,emotionalStability:1}, reason:"Treating the metaphysical fact as practically irrelevant to how you live shows a grounded, function-over-theory disposition.", tradeoff:"Gains consistency, at the cost of the ease the other path here would have offered instead.", reveals:["Holds a personal standard even without anyone watching", "Trusts their own judgment over consensus", "Stays steady under pressure"], tags:["pragmatist","analytical"] },
@@ -1043,6 +1041,8 @@ const ARCHETYPES = [
 ];
 
 /* ---- Careers (fit computed from dimensions, not hardcoded per archetype) */
+/* Every career has its OWN set of three dimensions. Several used to share one (Software Engineer, Paralegal, Financial Analyst and Accountant were all
+   discipline + logic + patience), so they always scored identically and only the first in the list could ever lead; reachability.test.js keeps them distinct. */
 const CAREERS = [
   { name:"UX Designer", dims:["empathy","creativity","logic"] },
   { name:"UI Designer", dims:["creativity","discipline","selfAwareness"] },
@@ -1060,28 +1060,28 @@ const CAREERS = [
   { name:"School Counselor", dims:["empathy","patience","selfAwareness"] },
   { name:"Entrepreneur", dims:["risk","drive","confidence"] },
   { name:"Small Business Owner", dims:["drive","discipline","adaptability"] },
-  { name:"Researcher / Scientist", dims:["curiosity","logic","patience"] },
+  { name:"Researcher / Scientist", dims:["curiosity","logic","openMindedness"] },
   { name:"Environmental Scientist", dims:["curiosity","planning","discipline"] },
   { name:"Writer", dims:["creativity","independence","selfAwareness"] },
   { name:"Journalist", dims:["curiosity","confidence","logic"] },
   { name:"Editor", dims:["logic","discipline","creativity"] },
   { name:"Film / Video Director", dims:["creativity","leadership","confidence"] },
-  { name:"Video Editor", dims:["creativity","patience","discipline"] },
+  { name:"Video Editor", dims:["creativity","patience","adaptability"] },
   { name:"Game Designer", dims:["creativity","logic","curiosity"] },
   { name:"Musician / Performer", dims:["creativity","confidence","humor"] },
-  { name:"Psychologist / Therapist", dims:["empathy","patience","selfAwareness"] },
+  { name:"Psychologist / Therapist", dims:["empathy","selfAwareness","logic"] },
   { name:"Social Worker", dims:["empathy","kindness","resilience"] },
   { name:"Lawyer", dims:["logic","confidence","discipline"] },
-  { name:"Paralegal", dims:["discipline","logic","patience"] },
+  { name:"Paralegal", dims:["discipline","patience","responsibility"] },
   { name:"Chef", dims:["creativity","discipline","risk"] },
   { name:"Pastry Chef", dims:["discipline","creativity","patience"] },
   { name:"Marketing Strategist", dims:["creativity","socialEnergy","adaptability"] },
   { name:"Sales Manager", dims:["confidence","socialEnergy","drive"] },
   { name:"Human Resources Manager", dims:["empathy","leadership","discipline"] },
-  { name:"Animator", dims:["creativity","patience","discipline"] },
+  { name:"Animator", dims:["creativity","patience","persistence"] },
   { name:"Operations / Project Manager", dims:["planning","discipline","leadership"] },
-  { name:"Financial Analyst", dims:["logic","discipline","patience"] },
-  { name:"Accountant", dims:["discipline","logic","patience"] },
+  { name:"Financial Analyst", dims:["logic","planning","patience"] },
+  { name:"Accountant", dims:["discipline","logic","responsibility"] },
   { name:"Urban Planner", dims:["planning","empathy","logic"] },
   { name:"Event Planner", dims:["planning","socialEnergy","adaptability"] },
   { name:"Firefighter / EMT", dims:["resilience","confidence","kindness"] },
@@ -1573,39 +1573,41 @@ const ENTERTAINMENT_PROFILES = [
 /* ---- Achievements -------------------------------------------
    Each test runs against normalized dimensions (-10..10). Deterministic,
    no randomness, so the same profile always unlocks the same badges. */
+/* Each test reads CALIBRATED dimensions (calibratedDims: 0 = a typical quiz taker, +3.5 = one spread above, see DIM_CALIBRATION), so the numbers
+   below mean "stands out by about this much", not "scored this high on a quiz where humor cannot pass +6". They are the old thresholds halved. */
 const ACHIEVEMENTS = [
   { name:"Professional Overthinker", icon:"\uD83E\uDDE0", description:"High logic and high self-awareness, a dangerous combination for a quiet Sunday.",
-    test: nd => nd.logic >= 5 && nd.selfAwareness >= 5 },
+    test: nd => nd.logic >= 2.5 && nd.selfAwareness >= 2.5 },
   { name:"Chaos Gremlin", icon:"\uD83D\uDE08", description:"High risk, high humor, low discipline. A menace, affectionately.",
-    test: nd => nd.risk >= 5 && nd.humor >= 4 && nd.discipline <= -1 },
+    test: nd => nd.risk >= 2.5 && nd.humor >= 2 && nd.discipline <= -0.5 },
   { name:"Human Wikipedia", icon:"\uD83D\uDCDA", description:"Curiosity that doesn't really have an off switch.",
-    test: nd => nd.curiosity >= 6 },
+    test: nd => nd.curiosity >= 4.5 },
   { name:"Main Character Energy", icon:"\u2B50", description:"Confidence and drive, stacked.",
-    test: nd => nd.confidence >= 6 && nd.drive >= 5 },
+    test: nd => nd.confidence >= 3 && nd.drive >= 2.5 },
   { name:"Golden Retriever", icon:"\uD83D\uDC15", description:"High kindness, high optimism, genuinely happy to see people.",
-    test: nd => nd.kindness >= 6 && nd.optimism >= 5 },
+    test: nd => nd.kindness >= 3 && nd.optimism >= 2.5 },
   { name:"Black Cat", icon:"\uD83D\uDC08\u200D\u2B1B", description:"Independent, a little chaotic, weirdly good company.",
-    test: nd => nd.independence >= 6 && nd.humor >= 4 },
+    test: nd => nd.independence >= 3 && nd.humor >= 2 },
   { name:"Certified Therapist Friend", icon:"\uD83E\uDEC2", description:"People end up telling you things they haven't told anyone else.",
-    test: nd => nd.empathy >= 6 && nd.patience >= 5 },
+    test: nd => nd.empathy >= 3 && nd.patience >= 2.5 },
   { name:"Touch Grass", icon:"\uD83C\uDF31", description:"Low social energy, high independence, genuinely content alone.",
-    test: nd => nd.socialEnergy <= -4 && nd.independence >= 5 },
+    test: nd => nd.socialEnergy <= -2 && nd.independence >= 2.5 },
   { name:"Walking Green Flag", icon:"\uD83C\uDFF3", description:"High trust, high kindness, high responsibility. The whole package.",
-    test: nd => nd.trust >= 6 && nd.kindness >= 5 && nd.responsibility >= 5 },
+    test: nd => nd.trust >= 3 && nd.kindness >= 2.5 && nd.responsibility >= 2.5 },
   { name:"Clutch Machine", icon:"\uD83C\uDFAF", description:"Resilient and disciplined under real pressure.",
-    test: nd => nd.resilience >= 6 && nd.discipline >= 5 },
+    test: nd => nd.resilience >= 3 && nd.discipline >= 2.5 },
   { name:"Built Different", icon:"\uD83E\uDEA8", description:"Persistence and drive that doesn't run out early.",
-    test: nd => nd.persistence >= 6 && nd.drive >= 5 },
+    test: nd => nd.persistence >= 3 && nd.drive >= 2.5 },
   { name:"Night Owl Thinker", icon:"\uD83E\uDD89", description:"Open-minded and independent, the two traits of someone who does their best thinking off-schedule.",
-    test: nd => nd.openMindedness >= 5 && nd.independence >= 5 },
+    test: nd => nd.openMindedness >= 2.5 && nd.independence >= 2.5 },
   { name:"Walking Red Flag (Self-Aware About It)", icon:"\uD83D\uDEA9", description:"Competitive and guarded, but at least you know it.",
-    test: nd => nd.trust <= -3 && nd.competitiveness >= 5 && nd.selfAwareness >= 3 },
+    test: nd => nd.trust <= -1.5 && nd.competitiveness >= 2.5 && nd.selfAwareness >= 1.5 },
   { name:"Overthinks the Group Chat", icon:"\uD83D\uDCAC", description:"High self-awareness and moderate social energy, so every message gets reread twice.",
-    test: nd => nd.selfAwareness >= 6 && nd.socialEnergy >= 0 && nd.socialEnergy <= 4 },
+    test: nd => nd.selfAwareness >= 3 && nd.socialEnergy >= 0 && nd.socialEnergy <= 2 },
   { name:"Quiet Storm", icon:"\u26C8", description:"Low social energy but high leadership, influence without needing the room.",
-    test: nd => nd.socialEnergy <= 0 && nd.leadership >= 5 },
+    test: nd => nd.socialEnergy <= 0 && nd.leadership >= 2.5 },
   { name:"Comeback Season", icon:"\uD83D\uDD01", description:"High resilience and high optimism after clearly being tested.",
-    test: nd => nd.resilience >= 5 && nd.optimism >= 5 && nd.emotionalStability <= 2 },
+    test: nd => nd.resilience >= 2.5 && nd.optimism >= 2.5 && nd.emotionalStability <= 1 },
 ];
 
 /* =========================================================================
@@ -1655,23 +1657,6 @@ const COMPATIBILITY_CATEGORIES = [
   { name:"Growth Potential", type:"combined", dims:["optimism","curiosity","resilience"] },
 ];
 
-/* Overview metrics (Compare 2.0): a fixed, human-labeled subset of the
-   categories above, in the order the overview grid shows them. Keeping
-   this as a name->category mapping instead of duplicating scoring logic
-   means the overview numbers and the "all categories" list underneath
-   are always the exact same computation, never two slightly different
-   ideas of "Trust" or "Communication". */
-const COMPARE_OVERVIEW_METRICS = [
-  { label:"Friendship", category:"Friendship" },
-  { label:"Teamwork", category:"Teamwork" },
-  { label:"Leadership", category:"Leadership Balance" },
-  { label:"Communication", category:"Communication" },
-  { label:"Conflict", category:"Conflict Resolution" },
-  { label:"Trust", category:"Trust" },
-  { label:"Decision Making", category:"Decision Style" },
-  { label:"Creativity", category:"Creative Partner" },
-  { label:"Growth Potential", category:"Growth Potential" },
-];
 
 /* ---- "Who does X more" comparisons -------------------------------------- */
 const WHO_COMPARISONS = [
@@ -1787,11 +1772,115 @@ const SOUL_TYPES = [
 function signatureMaxWeight(list){
   return Math.max(...list.map(item => item.signature.reduce((s, x) => s + x.w, 0)));
 }
+
+/* ---- CALIBRATION: what stands out, relative to how people answer THIS quiz ---
+   The 25 dimensions do not share a baseline. The question bank touches them very unevenly (humor appears in 9 of 120 questions and almost
+   never goes negative; confidence in 73) and most options are written as the "trait-positive" answer, so across real sessions humor
+   averages +1 and cannot pass +6, while self-awareness averages +7 and kindness +6. A weighted sum of RAW dimensions therefore always
+   favours the high-baseline ones: before this table Verdant (kindness) was 43-61% of all soul types, Architect + Archivist ~45% of
+   archetypes, and The Catalyst (humor) and Ember (persistence/resilience) were reached by 1 in 10,000 and 1 in 300 people.
+   Every TYPED result (archetype, soul, the lookup tables, MBTI letters, achievements, contradictions, career tiers, hidden traits)
+   is therefore chosen from calibratedDims(): each dimension read as how far it sits above or below the typical quiz taker, in units of
+   the spread people actually show on it, scaled back to -10..10. Stored values, codes, percentages and radar charts are untouched; this only
+   changes what counts as a standout. m/sd come from the real QuizSession (random, persona and focused-trait simulations, 33,000 sessions):
+   .claude/Test/reach/fit-calibration.js re-fits the block; reachability.test.js fails if it drifts from the live quiz. */
+const CAL_SCALE = 3.5; // one spread above typical reads as +3.5 (keeps score gaps the same size they were, so CONFIDENCE_SCALE still means what it did)
+/* CAL:BEGIN */
+const DIM_CALIBRATION = {
+  confidence:{m:4.9,sd:3.1}, logic:{m:3.8,sd:2.2}, creativity:{m:3.4,sd:2.0}, humor:{m:1.1,sd:1.3}, adaptability:{m:3.7,sd:2.3},
+  curiosity:{m:3.7,sd:2.5}, empathy:{m:3.8,sd:2.6}, leadership:{m:2.8,sd:1.7}, patience:{m:3.3,sd:2.7}, drive:{m:3.3,sd:2.6},
+  risk:{m:2.9,sd:2.5}, trust:{m:2.5,sd:3.4}, kindness:{m:6.1,sd:3.1}, discipline:{m:5.2,sd:2.6}, socialEnergy:{m:1.2,sd:2.2},
+  selfAwareness:{m:6.4,sd:2.9}, planning:{m:3.9,sd:2.4}, resilience:{m:2.0,sd:1.4}, optimism:{m:3.1,sd:2.2}, independence:{m:5.6,sd:3.0},
+  emotionalStability:{m:-0.9,sd:2.3}, competitiveness:{m:3.4,sd:2.4}, responsibility:{m:4.3,sd:3.0}, persistence:{m:2.6,sd:2.6}, openMindedness:{m:3.8,sd:2.5}
+};
+/* CAL:END */
+function calibratedDim(normDims, dim){
+  const c = DIM_CALIBRATION[dim];
+  const v = (normDims && Number.isFinite(normDims[dim])) ? normDims[dim] : (c ? c.m : 0);   // a missing dimension reads as "typical", not as a strong negative
+  return c ? Math.max(-10, Math.min(10, ((v - c.m) / c.sd) * CAL_SCALE)) : v;
+}
+function calibratedDims(normDims){
+  const out = {};
+  DIMENSIONS.forEach(d => { out[d] = calibratedDim(normDims, d); });
+  return out;
+}
+
+/* ---- Session calibration: reading a run of any length on the scale above ----
+   Answers add up, so a 12-question run has smaller totals than the long runs
+   DIM_CALIBRATION describes, and read raw it makes everyone look low on
+   self-awareness and discipline. SESSION_CALIBRATION holds the typical total
+   (m) of each dimension after n answers, per opening set, in DIMENSIONS
+   order. toReferenceScale() keeps each person's distance from typical and
+   moves it onto the DIM_CALIBRATION scale. Spread is left alone: stretching
+   a short run to full-length spread treats thin evidence as strong.
+   It runs once, before a profile is stored, so codes, saved results and
+   everything reading them need no length.
+   Re-fit with .claude/Testing/fit_session_calibration.js --write after
+   changing the question bank, the openings or the question ranking. */
+/* SESSION-CAL:BEGIN */
+const SESSION_CALIBRATION = {
+  core: {
+    n: [0,5,10,15,20,30,40,50],
+    m: [
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0.6,0,0,0,1,1.1,1,0,0.5,0.4,0.7,0.7,1.8,0,0.6,1.5,0,0,0.4,2.1,-0.3,0,0,0,0.6],
+      [3.3,0,1.1,0,1.3,1.8,1.3,1.9,1.3,1,1.4,1.7,3.7,0,0.6,2.2,0.4,0,0.4,2.4,-0.3,0.6,0.6,0.3,1.3],
+      [3,1.3,1.4,0,2,1.8,3.1,1.9,2.3,1,2.5,1.7,4.7,1.6,0.9,3.1,1.3,0.3,0.4,3.4,-1,1.3,1.9,0.3,2.4],
+      [3.7,2.4,1.9,0.3,2.4,2.7,3.2,2,2.6,2.3,2.8,1.6,5.1,2.6,0.8,3.8,2.5,1,1.5,4,-0.8,1.8,2.2,1.2,2.8],
+      [5.3,3.4,2.9,0.8,3.6,3.9,3.9,2.5,3.3,3.8,3.2,2.2,6,4.3,1.2,5.2,3.8,1.7,2.7,4.8,-0.8,2.7,4,2.2,3.7],
+      [7.6,4,3.8,1.2,4.6,4.7,4.6,3.1,3.9,4.7,3.5,3,7.4,5.6,1.4,7.1,4.8,2.1,3.4,6.2,-0.9,3.3,5.7,2.7,4.6],
+      [9.7,4.5,4.4,1.5,5.6,5.5,5.3,3.6,4.5,5.5,3.9,4,9.1,7,1.5,9.3,5.8,2.7,4,8.2,-1,3.5,7.3,3.2,5.7],
+    ],
+  },
+  quick: {
+    n: [0,5,10,15,20,30,40,50],
+    m: [
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0.7,0.9,0.7,0,0.8,1,0.8,0.7,1,1,1.7,0.7,1.7,0.6,0.7,1.9,0.3,0.3,0,1.3,-0.1,0.3,0,0.3,1],
+      [1.9,1.8,1.5,0.4,1.2,1.8,1.1,1.2,1.6,1.7,2.1,0.9,2.4,1.6,0.7,2.3,1.6,0.5,0.8,1.7,-0.1,0.9,0.5,0.9,1.6],
+      [2.7,2.3,1.9,0.8,1.9,2.6,1.7,1.7,2,2.3,2.2,1.3,3.1,2.3,1.1,2.9,2.4,0.8,1.4,2.3,-0.2,1.3,1.3,1.3,2.1],
+      [3.4,2.8,2.4,1.1,2.6,3.2,2.2,2,2.4,2.9,2.5,1.7,3.7,3.1,1.3,3.6,2.9,1.2,2,2.8,-0.3,1.8,2.2,1.8,2.6],
+      [5.4,3.5,3.1,1.5,3.7,4.2,3.2,2.6,3,4.1,2.9,2.5,5.4,4.4,1.8,5.2,4,1.8,3,4,-0.4,2.4,3.7,2.6,3.5],
+      [7.7,4.1,3.9,1.8,4.7,5,4.1,3.1,3.7,5,3.2,3.6,7.3,5.7,2.1,7.1,4.9,2.3,3.7,5.7,-0.5,2.8,5.2,3.2,4.4],
+      [9.9,4.5,4.4,2,5.5,5.7,4.8,3.7,4.5,5.7,3.5,4.5,9.4,7.3,2.3,9.6,5.9,2.8,4.2,7.7,-0.7,3,6.7,3.6,5.5],
+    ],
+  },
+};
+/* SESSION-CAL:END */
+
+/* Trait scores exist at two widths. normDims stops at +/-10 and feeds every
+   percentage, chart, comparison and recommendation. fullDims runs up to
+   FULL_DIM_MAX and feeds archetype matching only: independence and confidence
+   are high for most people, so at +10 a strong Maverick looks ordinary. The
+   profile code stores fullDims, and decodeCode() returns both. */
+const FULL_DIM_MAX = 25;  // the most one base36 digit can hold
+function clampFullDim(v){ return Math.max(-10, Math.min(FULL_DIM_MAX, Math.round(v))); }
+function capDims(fullDims){
+  const out = {};
+  DIMENSIONS.forEach(d => { out[d] = Math.max(-10, Math.min(10, fullDims[d] || 0)); });
+  return out;
+}
+function toReferenceScale(totals, n, opening){
+  const table = SESSION_CALIBRATION && SESSION_CALIBRATION[opening];
+  const out = {};
+  if (!table){ DIMENSIONS.forEach(d => { out[d] = totals[d]; }); return out; }
+  const knots = table.n, last = knots.length - 1;
+  let i = 0;
+  while (i < last - 1 && n > knots[i + 1]) i++;
+  const t = Math.max(0, Math.min(1, (n - knots[i]) / (knots[i + 1] - knots[i])));
+  DIMENSIONS.forEach((d, k) => {
+    const typical = table.m[i][k] + (table.m[i + 1][k] - table.m[i][k]) * t;
+    out[d] = totals[d] - typical + DIM_CALIBRATION[d].m;
+  });
+  return out;
+}
+
 const SOUL_MAX_WEIGHT = signatureMaxWeight(SOUL_TYPES);
 function scoreSoulTypes(normDims){
+  const rel = calibratedDims(normDims);
   return SOUL_TYPES.map(s => {
     const totalWeight = s.signature.reduce((sum, x) => sum + x.w, 0);
-    const raw = s.signature.reduce((sum, x) => sum + (normDims[x.dim] || 0) * x.w, 0);
+    const raw = s.signature.reduce((sum, x) => sum + rel[x.dim] * x.w, 0);
     return { item: s, score: raw * (SOUL_MAX_WEIGHT / totalWeight) };
   }).sort((a, b) => b.score - a.score);
 }
@@ -2125,14 +2214,6 @@ const COFFEE_ORDERS = [
    ========================================================================= */
 
 const CLUSTERS = Object.keys(QUESTION_BANK);
-// v2.0: one single adaptive flow, no more Quick Read/Balanced/Deep Dive
-// choice - the whole point of a continuously-adaptive engine is that it
-// already stops as soon as it's confident, so a person no longer needs to
-// pre-commit to a depth that a fixed-length quiz would have required.
-const CORE_LENGTH = 15;            // everyone answers exactly these 15 first, always
-const MIN_ADAPTIVE_QUESTIONS = 20; // never stops before this many total, even if confident earlier - one clean read of the core 15 isn't enough evidence on its own to end an assessment
-const MAX_QUESTIONS = 50;          // hard ceiling, never exceeded, no matter how uncertain
-const CONFIDENCE_TARGET = 80;      // stop as soon as this confident, any time after MIN_ADAPTIVE_QUESTIONS
 const CONFIDENCE_SCALE = 7;        // score-gap that counts as "fully confident", tuned against real score distributions
 
 /* ---- Which dimensions matter most to the framework projections ---------
@@ -2156,50 +2237,37 @@ const FRAMEWORK_DIMENSION_WEIGHTS = computeFrameworkDimensionWeights();
 const QUESTIONS_BY_ID = {};
 QUESTIONS.forEach(q => { QUESTIONS_BY_ID[q.id] = q; });
 
-/* ---- The fixed core set --------------------------------------------------
-   Every user gets exactly these 15 questions, in this order, first - no
-   seed, no shuffle. Hand-sequenced (v2.1) to mix all six pacing categories
-   -- everyday, fun, reflective, moral, emotional, weird -- so the first
-   read of someone never leans on just one register, and to establish an
-   initial "tags" set (see QuizSession.tags below) before the adaptive
-   pool's unlockConditions ever need to be checked. */
+/* ---- The fixed opening sets ----------------------------------------------
+   Balanced and Deep open with these 15 questions, in this order. They are
+   hand-sequenced to mix all six pacing categories, so the first read never
+   leans on one register, and to establish an initial "tags" set before the
+   pool's unlockConditions need checking. */
 const CORE_QUESTION_IDS = ["c01","c02","c03","c04","c05","c06","c07","c08","c09","c10","c11","c12","c13","c14","c15"];
 
+// Quick opens with the five core questions that together touch the most
+// dimensions (22 of 25), ordered so no two heavy ones sit side by side.
+const QUICK_OPENING_IDS = ["c02","c13","c06","c09","c12"];
+
 /* -------------------------------------------------------------------------
-   ALGORITHM: Continuous adaptive question selection (v2.0)
+   ALGORITHM: Continuous adaptive question selection
 
-   Replaces the old fixed-batch staging (15 fixed, then two blocks of 10,
-   then a single confidence checkpoint at 35) with a genuinely continuous
-   loop: after the 15 fixed core questions, ONE question is chosen at a
-   time, and confidence is recalculated after every single answer, not in
-   batches. As soon as the assessment is confident enough (and at least
-   MIN_ADAPTIVE_QUESTIONS have been asked), it stops - anywhere from 20 to
-   50, not a fixed set of possible lengths.
+   A pace opens with its fixed calibration questions (5 for Quick, 15 for
+   Balanced and Deep). After that ONE question is chosen at a time, ranked
+   by computeQuestionPriority() against the running answer history: what is
+   still unmeasured, what would separate the closest archetypes and souls,
+   and where the person's own answers disagree.
 
-   Every answer after the core 15 re-evaluates, from scratch, which
-   dimension the engine still has the least evidence for, which two
-   archetypes/souls are currently closest (and so most worth separating),
-   and whether any dimension the bank calls a "validation" pair has just
-   disagreed with itself. Nothing here is randomized or branches by which
-   specific answer was picked - two people who answer identically get
-   identical questions at every step, because the ranking is a pure
-   function of the running answer history.
+   Every answer is then re-evaluated from scratch (QuizSession._evaluate):
+   confidence, stability of the leading archetype, information gain,
+   consistency and noise. Quick and Balanced end once all four stopping
+   conditions in _gatesFor() hold together. Deep always runs to 50.
 
-   computeQuestionInfoValue() is unchanged from the old engine (it never
-   depended on the specific question bank, only on dimensions/signatures/
-   running history), so the same four signals - uncertainty, archetype
-   separation, soul separation, framework relevance, minus overlap
-   redundancy - still drive which single question gets asked next.
-
-   VALIDATION QUESTIONS: a question tagged validates:"dim" is one the bank
-   author already knows re-measures a dimension some earlier, differently-
-   themed question also touched. When one is answered, _checkValidation()
-   compares the direction this answer nudges that dimension against the
-   dimension's running sign so far. Agreement is invisible (that's the
-   expected case); disagreement increments session.contradictions, which
-   computeAssessmentConfidence() reads as a real, if modest, certainty
-   penalty - the same "I said two different things about myself" signal a
-   psychologist would actually notice. */
+   A question tagged validates:"dim" re-measures a dimension an earlier,
+   differently-themed question already touched. An answer that points
+   against that dimension's running direction counts as a contradiction
+   (computeAnswerSignals). The count never stops growing; only the
+   confidence penalty it causes levels off.
+------------------------------------------------------------------------- */
 
 // Deterministic per-(seed, questionId, position) jitter in roughly [-0.8, 0.8].
 // Same seed always produces the same run (still fully reproducible/testable),
@@ -2214,47 +2282,54 @@ function seededJitter(seed, questionId, position){
   return (frac - 0.5) * 1.6; // -0.8 .. 0.8
 }
 
-function computeQuestionInfoValue(q, session, top, second, soulTop, soulSecond){
+// How far a question can push two candidates apart: the spread between its
+// options along the direction in which the two signatures differ. A question
+// whose options all move the same way scores 0, however large the movement.
+function questionSeparation(q, sigA, sigB){
+  const diff = {};
+  sigA.forEach(s => { diff[s.dim] = (diff[s.dim] || 0) + s.w; });
+  sigB.forEach(s => { diff[s.dim] = (diff[s.dim] || 0) - s.w; });
+  const pulls = q.options.map(o => Object.keys(o.d).reduce((sum, d) =>
+    sum + (diff[d] || 0) * o.d[d] * (CAL_SCALE / DIM_CALIBRATION[d].sd), 0));
+  return (Math.max(...pulls) - Math.min(...pulls)) / 2;
+}
+
+// 0-1 per dimension: how much this person's answers have pulled it both ways.
+function computeDimensionConflict(answers){
+  const net = {}, total = {}, out = {};
+  answers.forEach(a => { if (a) Object.entries(a.d).forEach(([d, v]) => {
+    net[d] = (net[d] || 0) + v;
+    total[d] = (total[d] || 0) + Math.abs(v);
+  }); });
+  Object.keys(total).forEach(d => { out[d] = total[d] >= 3 ? 1 - Math.abs(net[d]) / total[d] : 0; });
+  return out;
+}
+
+/* Scores one candidate question. `ctx` holds what is the same for every
+   candidate at this step (see _pickNextQuestion). Returns the score with its
+   parts, so the engine can record why a question was chosen. */
+function computeQuestionPriority(q, session, ctx){
   const dimSet = new Set();
   q.options.forEach(opt => Object.keys(opt.d).forEach(d => dimSet.add(d)));
   const avgMag = (d) => q.options.reduce((s,o) => s + Math.abs(o.d[d] || 0), 0) / q.options.length;
 
-  let uncertainty = 0;
+  let uncertainty = 0, conflict = 0;
   dimSet.forEach(d => {
-    const confidence = getDimensionConfidence(session, d); // 0-1, lower = less evidence so far
-    uncertainty += (1 - confidence) * avgMag(d);
+    uncertainty += (1 - ctx.dimConfidence[d]) * avgMag(d);
+    conflict += (ctx.conflict[d] || 0) * avgMag(d);
   });
+  // A run that looks noisy gets re-measuring questions sooner.
+  if (q.validates) conflict += ctx.noise / 100;
 
-  let separation = 0;
-  if (top && second){
-    const diff = {};
-    top.signature.forEach(s => { diff[s.dim] = (diff[s.dim] || 0) + s.w; });
-    second.signature.forEach(s => { diff[s.dim] = (diff[s.dim] || 0) - s.w; });
-    dimSet.forEach(d => { separation += Math.abs(diff[d] || 0) * avgMag(d); });
-  }
-
-  let soulSeparation = 0;
-  if (soulTop && soulSecond){
-    const soulDiff = {};
-    soulTop.signature.forEach(s => { soulDiff[s.dim] = (soulDiff[s.dim] || 0) + s.w; });
-    soulSecond.signature.forEach(s => { soulDiff[s.dim] = (soulDiff[s.dim] || 0) - s.w; });
-    dimSet.forEach(d => { soulSeparation += Math.abs(soulDiff[d] || 0) * avgMag(d); });
-  }
+  const separation = questionSeparation(q, ctx.archetypes[0], ctx.archetypes[1])
+    + questionSeparation(q, ctx.archetypes[0], ctx.archetypes[2]) * 0.4;
+  const soulSeparation = questionSeparation(q, ctx.souls[0], ctx.souls[1]);
 
   let framework = 0;
   dimSet.forEach(d => { framework += (FRAMEWORK_DIMENSION_WEIGHTS[d] || 0) * 0.3; });
 
-  // PF4 fix (audit Priority 2): this used to sum uncapped across every
-  // prior answer, so a "generalist" dimension like confidence or
-  // selfAwareness -- touched by dozens of questions across the whole
-  // bank -- would rack up an ever-growing redundancy penalty with no
-  // ceiling, while the matching uncertainty *benefit* above saturates
-  // at 4 touches. By round 25 that made redundancy alone outweigh the
-  // question's entire score by ~8 points regardless of content quality,
-  // which is what was silently burying w11/em06/em04/w07 the whole run,
-  // not just at one position. Capping each dimension's contribution at
-  // the same saturation point as its uncertainty benefit (still using
-  // real evidence, just no longer unbounded) fixes the asymmetry.
+  // Capped per dimension at the same 4 touches where the uncertainty benefit
+  // saturates, so a dimension many questions share is not buried by it.
   let redundancy = 0;
   const dimTouchTotals = {};
   session.answers.forEach(a => {
@@ -2280,7 +2355,7 @@ function computeQuestionInfoValue(q, session, top, second, soulTop, soulSecond){
   }
 
   // Emotional pacing (PF4): information gain still dominates the score
-  // (it ranges roughly -5..+8 with tight gaps near the top; these nudges
+  // (gaps near the top are tight; these nudges
   // are sized to flip a close tie, not override a real informational
   // lead). Two adjustments, both read off the actual answer history:
   // (1) a heavier discount the closer a *second* heavy question in a row
@@ -2298,59 +2373,66 @@ function computeQuestionInfoValue(q, session, top, second, soulTop, soulSecond){
     if ((prevQ.type === "moral" || prevQ.type === "emotional") && (q.type === "fun" || q.type === "everyday")) pacing += 1.0;
   }
 
-  return uncertainty * 1.0 + separation * 0.65 + soulSeparation * 0.5 + framework * 0.15 + tieBreak * 0.2 - redundancy * 0.35 + pacing;
+  const parts = {
+    clarify: uncertainty,
+    separate: separation * 0.45 + soulSeparation * 0.25,
+    resolve: conflict * 0.6,
+  };
+  const score = parts.clarify + parts.separate + parts.resolve
+    + framework * 0.15 + tieBreak * 0.2 - redundancy * 0.35 + pacing;
+  return { score, parts };
 }
 
-// "pace" is the one visible choice onboarding still offers (Quick Read /
-// Balanced / Deep Dive) - it no longer selects between three different
-// engines, since there's only the one continuous adaptive engine now. It
-// just narrows or widens the [min, max] range that engine is allowed to
-// stop within: Quick Read biases toward stopping as early as that range
-// permits, Deep Dive raises the floor so it always asks nearly the full
-// range regardless of how confident it gets, Balanced (the default) uses
-// the full 20-50 range on its own merits.
+/* ---- Paces and their stopping rules --------------------------------------
+   The onboarding choice (Quick Read / Balanced / Deep Dive) sets the opening
+   questions, the [min, max] range, and how settled a read must be to end
+   inside it. A pace without a `stop` block always runs to its maximum.
+     confidence - minimum assessment confidence
+     stableFor  - answers in a row with the same leading archetype
+     gain       - ceiling on information gain, averaged over GAIN_WINDOW
+   `flagshipAt` reserves one position for a flagship question. */
+const GAIN_WINDOW = 4;
 const PACE_BOUNDS = {
-  quick: { min: 15, max: 25 },
-  balanced: { min: MIN_ADAPTIVE_QUESTIONS, max: MAX_QUESTIONS },
-  deep: { min: 45, max: MAX_QUESTIONS },
+  quick:    { min: 10, max: 20, opening: QUICK_OPENING_IDS, flagshipAt: null, stop: { confidence: 55, stableFor: 3, gain: 24 } },
+  balanced: { min: 15, max: 50, opening: CORE_QUESTION_IDS, flagshipAt: 19,   stop: { confidence: 60, stableFor: 5, gain: 13 } },
+  deep:     { min: 50, max: 50, opening: CORE_QUESTION_IDS, flagshipAt: 44,   stop: null },
 };
+// Strongly written questions the info-value ranking rarely reaches, because
+// the opening set already covers their dimensions.
+const FLAGSHIP_POOL_IDS = ["w11", "em06", "em04", "w07"];
+
 class QuizSession {
   constructor(seed = Date.now() % 100000, name = "", pace = "balanced"){
-    // seed is kept only for the save/resume payload shape (harmless,
-    // unused for question selection, which is purely a function of the
-    // running answer history now).
-    this.seed = seed;
+    this.seed = seed;               // only breaks near-ties in question ranking (seededJitter)
     this.name = name;
     this.pace = PACE_BOUNDS[pace] ? pace : "balanced";
-    const bounds = PACE_BOUNDS[this.pace];
-    this.minAdaptive = bounds.min;
-    this.maxQuestions = bounds.max;
+    this._applyPace();
     this.dims = emptyDims();
-    this.answers = [];              // sparse: index-aligned with this.plan, entries or null
+    this.answers = [];              // index-aligned with this.plan
     this.clusterAffinity = {};
     CLUSTERS.forEach(c => this.clusterAffinity[c] = 0);
     this.clusterAsked = {};
     CLUSTERS.forEach(c => this.clusterAsked[c] = 0);
     this.usedIds = new Set();
-    this.plan = CORE_QUESTION_IDS.map(id => QUESTIONS_BY_ID[id]).filter(Boolean);
+    this.plan = PACE_BOUNDS[this.pace].opening.map(id => QUESTIONS_BY_ID[id]).filter(Boolean);
     this.cursor = 0;
-    // dimSign/dimEvidenceCount track, per dimension, the running direction
-    // and how many separate questions have touched it - what
-    // _checkValidation() compares a later validates:dim answer against.
-    this.dimSign = {};
-    this.contradictions = 0;
+    this.contradictions = 0;        // running total, never capped
     this.confidencePct = 0;
-    this.justExtended = false; // kept for encouragement()'s message, set once minAdaptive is crossed without stopping yet
-    // v2.1: the branching-unlock mechanism. Every option carries "tags"
-    // (bold, warm, curious, ...); once chosen, its tags are added here
-    // permanently (never removed, even if the answer is later edited -
-    // a door someone opened doesn't quietly close again). A pool question
-    // with unlockConditions.anyTags is only a real candidate for
-    // _pickNextQuestion once at least one of those tags is present, so
-    // two people who answer the core 15 differently genuinely see
-    // different slices of the remaining 105 become reachable, on top of
-    // the existing info-gain ranking choosing the best among them.
+    this.revisions = 0;             // answers changed after the fact
+    this.trace = [];                // one evaluation per answer, see _evaluate()
+    this.decisions = [];            // why each adaptive question was chosen
+    // Every option carries "tags" (bold, warm, curious, ...). Once chosen,
+    // its tags stay for good, even if the answer is later edited: a door
+    // someone opened doesn't quietly close again. A question with
+    // unlockConditions.anyTags is a candidate only once one is present.
     this.tags = new Set();
+  }
+
+  _applyPace(){
+    const pace = PACE_BOUNDS[this.pace];
+    this.minAdaptive = pace.min;
+    this.maxQuestions = pace.max;
+    this.openingLength = pace.opening.length;
   }
 
   totalLength(){ return Math.max(this.cursor, this.minAdaptive); }
@@ -2370,52 +2452,34 @@ class QuizSession {
     return this.answers[this.cursor] || null;
   }
 
-  /* Ranks every not-yet-used, not-already-planned question by information
-     value against the state right now, and returns the single best one.
-     Deterministic given the running answer history - nothing here reads
-     the clock or the seed, so two people with identical answers so far
-     always get an identical next question too. */
+  /* Ranks every not-yet-used, not-already-planned question by priority
+     against the state right now, and returns the single best one.
+     Deterministic given the seed and the running answer history. */
   _pickNextQuestion(){
-    const planned0 = new Set(this.plan.map(p => p.id));
-    const unusedPlanned0 = q => !this.usedIds.has(q.id) && !planned0.has(q.id);
-    // PF4 (audit Priority 2): even after capping the redundancy penalty,
-    // w11/em06/em04/w07 measure dimensions (confidence, trust,
-    // selfAwareness, kindness, emotionalStability, socialEnergy) that the
-    // fixed core 15 already covers so thoroughly that these four never
-    // win on pure information gain, no matter the persona - their
-    // deficit is real, not a formula bug, and forcing them to win the
-    // normal ranking would mean overriding genuine info gain, which the
-    // brief explicitly rules out. Since these were independently flagged
-    // as some of the strongest-written content in the bank, they get one
-    // narrow, explicit guarantee instead: a single reserved checkpoint
-    // partway through the adaptive run (still gated by the normal unlock
-    // tags, just not by the info-gain race), the same kind of
-    // "bypass the ranking on purpose" exception CORE_QUESTION_IDS already
-    // uses for the fixed 15, just for one slot instead of fifteen.
-    const FLAGSHIP_POOL_IDS = ["w11", "em06", "em04", "w07"];
-    // Must land BEFORE minAdaptive, the earliest point isComplete() can
-    // ever end the quiz, or a confident persona could finish before this
-    // checkpoint is ever reached and the guarantee would silently do
-    // nothing for them. (For "quick" pace, minAdaptive === CORE_LENGTH,
-    // so there's no room for this guarantee at all - by design, a quick
-    // read may ask zero adaptive questions.)
-    const flagshipCheckpoint = Math.max(CORE_LENGTH, this.minAdaptive - 1);
-    if (this.cursor === flagshipCheckpoint){
-      const unlocked0 = q => !q.unlockConditions || q.unlockConditions.anyTags.some(t => this.tags.has(t));
-      const available = FLAGSHIP_POOL_IDS.map(id => QUESTIONS_BY_ID[id]).filter(q => q && unusedPlanned0(q) && unlocked0(q));
-      if (available.length){
-        const pick = available[Math.abs(this.seed || 0) % available.length];
-        return pick;
-      }
-    }
-    const nd = this.normalizedDims();
-    const match = matchArchetype(nd);
-    const top = match.ranked[0].archetype, second = match.ranked[1].archetype;
-    const soulRanked = scoreSoulTypes(nd);
-    const soulTop = soulRanked[0].item, soulSecond = soulRanked[1].item;
     const planned = new Set(this.plan.map(p => p.id));
     const unusedPlanned = q => !this.usedIds.has(q.id) && !planned.has(q.id);
     const unlocked = q => !q.unlockConditions || q.unlockConditions.anyTags.some(t => this.tags.has(t));
+    // One reserved slot bypasses the ranking on purpose (still gated by the
+    // unlock tags). A session that settles before it simply ends without it.
+    if (!this.targeted && this.cursor === PACE_BOUNDS[this.pace].flagshipAt){
+      const available = FLAGSHIP_POOL_IDS.map(id => QUESTIONS_BY_ID[id]).filter(q => q && unusedPlanned(q) && unlocked(q));
+      if (available.length){
+        const pick = available[Math.abs(this.seed || 0) % available.length];
+        this._recordDecision(pick, "flagship", null);
+        return pick;
+      }
+    }
+    const full = this.fullDims(), nd = capDims(full);
+    const ranked = matchArchetype(full).ranked, souls = scoreSoulTypes(nd);
+    const last = this.trace[this.trace.length - 1];
+    const ctx = {
+      archetypes: ranked.slice(0, 3).map(r => r.archetype.signature),
+      souls: souls.slice(0, 2).map(r => r.item.signature),
+      conflict: computeDimensionConflict(this.answers),
+      noise: last ? last.noiseIndex : 0,
+      dimConfidence: {},
+    };
+    DIMENSIONS.forEach(d => { ctx.dimConfidence[d] = getDimensionConfidence(this, d); });
     let candidates = QUESTIONS.filter(q => unusedPlanned(q) && unlocked(q));
     // Falling back to every not-yet-used question if tags haven't unlocked
     // anything yet (shouldn't happen once the core 15 have run, but this
@@ -2444,30 +2508,22 @@ class QuizSession {
     // session-seeded jitter (deterministic per seed, so a given person's
     // run is still fully reproducible) only flips genuinely close scores;
     // a question with a real informational lead still always wins.
-    let best = candidates[0], bestScore = -Infinity;
+    let best = candidates[0], bestScore = -Infinity, bestParts = null;
     candidates.forEach(q => {
-      const score = computeQuestionInfoValue(q, this, top, second, soulTop, soulSecond) + seededJitter(this.seed, q.id, this.cursor);
-      if (score > bestScore){ bestScore = score; best = q; }
+      const { score, parts } = computeQuestionPriority(q, this, ctx);
+      const total = score + seededJitter(this.seed, q.id, this.cursor);
+      if (total > bestScore){ bestScore = total; best = q; bestParts = parts; }
     });
+    const reason = Object.keys(bestParts).reduce((a, b) => bestParts[b] > bestParts[a] ? b : a);
+    this._recordDecision(best, reason, reason === "separate" ? [ranked[0].archetype.id, ranked[1].archetype.id] : null);
     return best;
   }
 
-  /* A validates:dim question deliberately re-measures a dimension some
-     earlier, differently-themed question already touched. Comparing this
-     answer's direction against that dimension's running sign so far is a
-     real (if simple) test of self-consistency: two very differently-
-     framed scenarios pointing the same way is good evidence; pointing
-     opposite ways means at least one of them doesn't reflect how this
-     person actually tends to act, which is exactly the kind of thing that
-     should cost some confidence rather than being silently averaged away. */
-  _checkValidation(q, delta){
-    if (!q.validates) return;
-    const dim = q.validates;
-    const priorSign = this.dimSign[dim];
-    const newSign = Math.sign(delta[dim] || 0);
-    if (priorSign && newSign && priorSign !== newSign){
-      this.contradictions++;
-    }
+  // reason: "clarify" an unmeasured dimension, "separate" close archetypes,
+  // "resolve" conflicting answers, or the reserved "flagship" slot.
+  _recordDecision(q, reason, between){
+    this.decisions = this.decisions.filter(d => d.position < this.cursor + 1);
+    this.decisions.push({ position: this.cursor + 1, questionId: q.id, reason, between });
   }
 
   /* Editing an already-answered question first reverts its dimension and
@@ -2487,59 +2543,91 @@ class QuizSession {
     const q = this.current();
     if (!q) return;
     const opt = q.options[optionIndex];
-    const editing = !!this.answers[this.cursor];
+    const previous = this.answers[this.cursor];
+    const editing = !!previous;
     if (editing){
+      if (previous.optionIndex !== optionIndex) this.revisions++;
       this._revert(this.cursor);
     } else {
       this.usedIds.add(q.id);
       this.clusterAsked[q.cluster] = (this.clusterAsked[q.cluster] || 0) + 1;
     }
-    this._checkValidation(q, opt.d);
     let magnitude = 0;
     Object.entries(opt.d).forEach(([dim, val]) => {
       this.dims[dim] = (this.dims[dim] || 0) + val;
       magnitude += Math.abs(val);
-      const sign = Math.sign(this.dims[dim]);
-      if (sign) this.dimSign[dim] = sign;
     });
     this.clusterAffinity[q.cluster] += magnitude;
     (opt.tags || []).forEach(t => this.tags.add(t));
     this.answers[this.cursor] = { questionId: q.id, cluster: q.cluster, optionIndex, text: opt.text, d: opt.d, reveals: opt.reveals || [], questionType: q.type };
     this.cursor++;
-    this.justExtended = false;
     if (editing) this._recalculateFutureQuestions();
-    else this._updateConfidence();
+    else this._evaluateFrom(this.trace.length);
   }
 
-  /* The one continuous confidence check, run after every new answer past
-     the fixed core (not just at one fixed checkpoint): recompute where
-     things stand, and if MIN_ADAPTIVE_QUESTIONS have been asked and
-     confidence has crossed CONFIDENCE_TARGET, the assessment can end
-     right here - anywhere from 20 to 50 questions, whichever the evidence
-     actually supports, rather than one of a small fixed set of lengths. */
-  _updateConfidence(){
-    const nd = this.normalizedDims();
-    const match = matchArchetype(nd);
-    const conf = computeAssessmentConfidence(match.ranked, nd, this, false);
-    this.confidencePct = conf.overall;
-    if (this.cursor >= this.minAdaptive) this.justExtended = false;
-    else if (this.cursor >= CORE_LENGTH) this.justExtended = true;
+  // This session as it stood after its first n answers.
+  _viewAt(n){
+    const view = Object.create(this);
+    view.answers = this.answers.slice(0, n);
+    view.cursor = n;
+    view.dims = emptyDims();
+    view.answers.forEach(a => Object.entries(a.d).forEach(([d, v]) => { view.dims[d] += v; }));
+    return view;
   }
 
-  /* Changing an earlier answer shifts the running dimension totals, which
-     means whatever the adaptive engine was about to ask next may no
-     longer be the right call. Rather than re-picking questions that were
-     already answered (which would silently discard real answers), this
-     only drops the still-blank tail beyond the furthest answered
-     question, so the very next unanswered question gets freshly chosen
-     against the updated state instead of a stale plan. */
+  /* Everything the engine knows after answer n: the state of the read, how
+     much answer n changed it, and which stopping conditions hold. */
+  _evaluate(n){
+    const view = this._viewAt(n), prev = this.trace[n - 2] || null;
+    const full = view.fullDims(), nd = capDims(full);
+    const match = matchArchetype(full);
+    const confidence = computeAssessmentConfidence(match.ranked, nd, view);
+    const step = {
+      n,
+      top: match.primary.id,
+      state: computeReadState(view, nd, match.ranked, confidence.overall),
+      confidence: confidence.overall,
+      contradictions: confidence.contradictions,
+      noiseIndex: computeAnswerSignals(view.answers).noiseIndex,
+    };
+    step.stableFor = prev && prev.top === step.top ? prev.stableFor + 1 : 1;
+    step.leadChanges = prev ? prev.leadChanges + (prev.top === step.top ? 0 : 1) : 0;
+    step.informationGain = computeInformationGain(prev && prev.state, step.state);
+    const recent = this.trace.slice(Math.max(0, n - GAIN_WINDOW), n - 1).map(t => t.informationGain).concat(step.informationGain);
+    step.recentGain = Math.round(recent.reduce((a, b) => a + b, 0) / recent.length * 10) / 10;
+    step.gates = this._gatesFor(step);
+    return step;
+  }
+
+  /* The four stopping conditions. All must hold at once; confidence alone
+     never ends a quiz. Null for a run with a fixed length. */
+  _gatesFor(step){
+    const stop = this.targeted ? null : PACE_BOUNDS[this.pace].stop;
+    if (!stop) return null;
+    return {
+      minimum: step.n >= this.minAdaptive,
+      confidence: step.confidence >= stop.confidence,
+      stability: step.stableFor >= stop.stableFor,
+      gain: step.recentGain <= stop.gain,
+    };
+  }
+
+  // Evaluates answers from index `from` on, replacing any stale evaluations.
+  _evaluateFrom(from){
+    this.trace.length = Math.min(this.trace.length, from);
+    for (let n = this.trace.length + 1; n <= this.answers.length; n++) this.trace.push(this._evaluate(n));
+    const last = this.trace[this.trace.length - 1];
+    this.confidencePct = last ? last.confidence : 0;
+    this.contradictions = last ? last.contradictions : 0;
+  }
+
+  /* Changing an earlier answer shifts the running totals, so the next
+     question already planned may no longer be the right one. Answered
+     questions are kept; only the still-blank tail is dropped, and every
+     evaluation from the edited answer on is redone. */
   _recalculateFutureQuestions(){
-    let highest = -1;
-    for (let i = 0; i < this.answers.length; i++){ if (this.answers[i]) highest = i; }
-    if (this.plan.length > highest + 1){
-      this.plan.length = highest + 1;
-    }
-    this._updateConfidence();
+    if (this.plan.length > this.answers.length) this.plan.length = this.answers.length;
+    this._evaluateFrom(this.cursor - 1);
   }
 
   goBack(){
@@ -2555,41 +2643,73 @@ class QuizSession {
   canGoBack(){ return this.cursor > 0; }
   canSkipForward(){ return !!this.answers[this.cursor]; }
 
-  /* current/total/max for the progress bar: total is an honest *estimate*
-     (MIN_ADAPTIVE_QUESTIONS while still building the core evidence, or the
-     stop point once confidence has actually been reached), not a promise -
-     see "Estimated remaining questions" in the quiz UI, which is worded to
-     match: a continuously-adaptive length genuinely doesn't know its own
-     final size in advance the way a fixed-length quiz does. */
+  /* current/total/max for the progress bar. `total` is an estimate: an
+     adaptive length doesn't know its own final size in advance. */
   progress(){
     return { current: this.cursor, total: this.totalLength(), max: this.maxQuestions };
   }
   isComplete(){
+    if (this.cursor < this.answers.length) return false; // walking back through given answers
     if (this.cursor >= this.maxQuestions) return true;
-    if (this.cursor < this.minAdaptive) return false;
-    return this.confidencePct >= CONFIDENCE_TARGET;
+    const last = this.trace[this.trace.length - 1];
+    return !!(last && last.gates && Object.values(last.gates).every(Boolean));
+  }
+
+  /* Why the quiz ended: the condition that was the last to be met. */
+  endReason(){
+    if (!this.isComplete()) return null;
+    if (this.targeted) return "Targeted questions answered";
+    const last = this.trace[this.trace.length - 1], before = this.trace[this.trace.length - 2];
+    const settled = last && last.gates && Object.values(last.gates).every(Boolean);
+    if (!settled) return "Maximum reached";
+    const wasMissing = k => !before || !before.gates[k];
+    if (wasMissing("gain")) return "Information gain exhausted";
+    if (wasMissing("confidence")) return "Confidence achieved";
+    if (wasMissing("stability")) return "Personality stabilised";
+    return "Minimum reached, already settled";
+  }
+
+  /* Internal record of the run. Never rendered: it carries the Noise Index. */
+  analytics(){
+    const last = this.trace[this.trace.length - 1];
+    return {
+      pace: this.pace,
+      assessmentKind: this.assessmentKind || "full",
+      questionsAsked: this.answers.length,
+      questionsRemaining: this.isComplete() ? 0 : Math.max(0, this.maxQuestions - this.answers.length),
+      confidence: this.confidencePct,
+      consistency: computeConsistency(this).pct,
+      informationGain: last ? last.recentGain : null,
+      informationGainCurve: this.trace.map(t => t.informationGain),
+      contradictions: this.contradictions,
+      noiseIndex: last ? last.noiseIndex : null,
+      revisions: this.revisions,
+      adaptiveDecisions: this.decisions.slice(),
+      endReason: this.endReason(),
+    };
   }
 
   encouragement(){
     if (this.isComplete()) return "That's everything I need.";
     if (this.cursor === 0) return "Let's start.";
-    if (this.cursor < CORE_LENGTH) return "Just getting started here.";
-    if (this.cursor >= CORE_LENGTH && this.cursor < CORE_LENGTH + 3) return "I'm starting to get a sense of you.";
-    if (this.confidencePct >= CONFIDENCE_TARGET - 15) return "Two strong matches are close, digging a little deeper.";
+    if (this.cursor < this.openingLength) return "Just getting started here.";
+    if (this.cursor < this.openingLength + 3) return "I'm starting to get a sense of you.";
     if (this.cursor >= this.maxQuestions - 5) return "Almost there, just a couple more.";
     return "Good pace, keep going.";
   }
 
-  normalizedDims(){
+  normalizedDims(){ return capDims(this.fullDims()); }
+
+  fullDims(){
     // A targeted retake (js/forge/retake.js) blends its few new answers into
     // the person's existing profile instead of replacing it.
     if (this.targeted && typeof Forge !== "undefined" && Forge.retake) return Forge.retake.blendDims(this);
-    // clamp to a stable -10..10 range regardless of quiz length, for the
-    // encoding and archetype matching steps below.
+    // Put this run's totals on the common scale, then clamp to the range the
+    // profile code can hold.
+    const opening = this.plan[0] && this.plan[0].id === QUICK_OPENING_IDS[0] ? "quick" : "core";
+    const scaled = toReferenceScale(this.dims, this.answers.filter(Boolean).length, opening);
     const out = {};
-    DIMENSIONS.forEach(k => {
-      out[k] = Math.max(-10, Math.min(10, Math.round(this.dims[k])));
-    });
+    DIMENSIONS.forEach(k => { out[k] = clampFullDim(scaled[k]); });
     return out;
   }
 
@@ -2610,9 +2730,11 @@ class QuizSession {
       usedIds: Array.from(this.usedIds),
       plan: this.plan,
       cursor: this.cursor,
-      dimSign: this.dimSign,
       contradictions: this.contradictions,
       confidencePct: this.confidencePct,
+      revisions: this.revisions,
+      decisions: this.decisions,
+      resumeFloor: this.resumeFloor || 0,
       tags: Array.from(this.tags),
       assessmentKind: this.assessmentKind || "full",
       targeted: this.targeted || null,
@@ -2626,9 +2748,11 @@ function restoreQuizSession(saved){
   s.seed = saved.seed;
   s.name = saved.name || "";
   s.pace = PACE_BOUNDS[saved.pace] ? saved.pace : "balanced";
-  const bounds = PACE_BOUNDS[s.pace];
-  s.minAdaptive = bounds.min;
-  s.maxQuestions = bounds.max;
+  s._applyPace();
+  // A Quick Read continued as a full assessment always asks a few more
+  // questions, even if the read was already settled (see result.js).
+  s.resumeFloor = saved.resumeFloor || 0;
+  s.minAdaptive = Math.min(s.maxQuestions, Math.max(s.minAdaptive, s.resumeFloor));
   s.dims = saved.dims;
   s.answers = saved.answers;
   s.clusterAffinity = saved.clusterAffinity;
@@ -2636,17 +2760,17 @@ function restoreQuizSession(saved){
   s.usedIds = new Set(saved.usedIds);
   s.plan = saved.plan;
   s.cursor = saved.cursor;
-  s.dimSign = saved.dimSign || {};
-  s.contradictions = saved.contradictions || 0;
-  s.confidencePct = saved.confidencePct || 0;
+  s.revisions = saved.revisions || 0;
+  s.decisions = Array.isArray(saved.decisions) ? saved.decisions : [];
   s.tags = new Set(saved.tags || []);
-  s.justExtended = false;
   if (saved.assessmentKind === "targeted" && saved.targeted){
     s.assessmentKind = "targeted";
     s.targeted = saved.targeted;
     // a targeted run is exactly its planned questions long
     s.minAdaptive = s.maxQuestions = s.plan.length;
   }
+  s.trace = [];
+  s._evaluateFrom(0);
   return s;
 }
 
@@ -2669,11 +2793,35 @@ function restoreQuizSession(saved){
 // raw score by maxWeight/itsOwnWeight so they're compared on the same
 // max-achievable scale.
 const ARCHETYPE_MAX_WEIGHT = signatureMaxWeight(ARCHETYPES);
+
+// Some signatures swing further than others, because the questions tend to
+// reward their traits together (The Vanguard) or apart (The Visionary), and
+// the widest swings win most often. ARCHETYPE_SPREAD scales each score
+// halfway towards an even swing. Full evening costs accuracy in Quick.
+// Re-fit with .claude/Testing/fit_archetype_spread.js --write after changing
+// the question bank, a signature or either calibration table.
+/* SPREAD:BEGIN */
+const ARCHETYPE_SPREAD = {
+  architect: 0.95,
+  archivist: 0.96,
+  catalyst: 1.08,
+  dreamweaver: 1.03,
+  luminary: 1.03,
+  maverick: 1.07,
+  oracle: 1.00,
+  pathfinder: 1.06,
+  sentinel: 0.94,
+  stormcaller: 0.90,
+  vanguard: 0.90,
+  visionary: 1.10,
+};
+/* SPREAD:END */
 function matchArchetype(normDims){
+  const rel = calibratedDims(normDims);   // standout-versus-typical, see DIM_CALIBRATION: raw sums made The Catalyst a 1-in-10,000 result
   const scored = ARCHETYPES.map(a => {
     const totalWeight = a.signature.reduce((sum, s) => sum + s.w, 0);
-    const raw = a.signature.reduce((sum, s) => sum + (normDims[s.dim] || 0) * s.w, 0);
-    const score = raw * (ARCHETYPE_MAX_WEIGHT / totalWeight);
+    const raw = a.signature.reduce((sum, s) => sum + rel[s.dim] * s.w, 0);
+    const score = raw * (ARCHETYPE_MAX_WEIGHT / totalWeight) * (ARCHETYPE_SPREAD[a.id] || 1);
     return { archetype: a, score };
   }).sort((x, y) => y.score - x.score);
   return { primary: scored[0].archetype, runnerUp: scored[1].archetype, ranked: scored };
@@ -2691,8 +2839,9 @@ function matchArchetype(normDims){
 
 function computeSubProfile(normDims, archetype){
   const sigDims = new Set(archetype.signature.map(s => s.dim));
+  const rel = calibratedDims(normDims);
   const rest = DIMENSIONS.filter(d => !sigDims.has(d))
-    .map(d => ({ d, v: normDims[d] || 0 }))
+    .map(d => ({ d, v: rel[d] }))
     .sort((a, b) => b.v - a.v);
   const top = rest.slice(0, 2).filter(x => x.v > 0);
   if (top.length === 0){
@@ -2840,13 +2989,18 @@ const DIM_LABELS = {
   openMindedness:"open-mindedness"
 };
 
+/* Fit is read on CALIBRATED dimensions (50 = a typical quiz taker on every dimension this career asks for), so it measures where the person
+   stands out, not how high the quiz happens to let that dimension go. On raw values a typical person had 22 of 46 careers at "Excellent
+   Match" (>= 70) and "Avoid" was a 1-in-10,000 outcome. The tier cut-offs moved from 70/55/40 to 60/50/40 for the same reason. */
+const CAREER_TIERS = { excellent: 60, good: 50, possible: 40 };
 function computeCareers(normDims){
+  const rel = calibratedDims(normDims);
   return CAREERS.map(c => {
-    const scores = c.dims.map(d => pct(normDims[d] || 0));
+    const scores = c.dims.map(d => pct(rel[d]));
     const fit = Math.round(scores.reduce((a,b)=>a+b,0) / scores.length);
     const topDimIdx = scores.indexOf(Math.max(...scores));
     const topDim = c.dims[topDimIdx];
-    const tier = fit >= 70 ? "Excellent Match" : fit >= 55 ? "Good Match" : fit >= 40 ? "Possible Match" : "Avoid";
+    const tier = fit >= CAREER_TIERS.excellent ? "Excellent Match" : fit >= CAREER_TIERS.good ? "Good Match" : fit >= CAREER_TIERS.possible ? "Possible Match" : "Avoid";
     const why = tier === "Avoid"
       ? `Your natural ${DIM_LABELS[c.dims[scores.indexOf(Math.min(...scores))]]} leans elsewhere, so this isn't a strength fit today.`
       : tier === "Possible Match"
@@ -2872,7 +3026,7 @@ const RELATIONSHIP_WEIGHTS = {
   travel: ["adaptability","risk","curiosity"],
   gaming: ["patience","logic","humor"],
   study: ["discipline","patience","logic"],
-  roommate: ["patience","trust","discipline"],
+  roommate: ["patience","responsibility","adaptability"],   // was identical to marriage (patience, trust, discipline), so it could never score differently
 };
 
 function computeRelationshipStyles(normDims){
@@ -2898,8 +3052,8 @@ function computeRelationshipStyles(normDims){
    current one; every page that shows a decoded profile must check that
    flag first and show the "please retake the assessment" message
    instead of attempting to render a profile from it.
-   Every dimension is clamped to -10..10, shifted to 0..20 so it always
-   encodes as a single base36 digit. The checksum is a simple mod-36 sum of
+   Every dimension is clamped to -10..FULL_DIM_MAX and shifted up by 10, so
+   it always encodes as a single base36 digit. The checksum is a simple mod-36 sum of
    all digit values plus the archetype index, guarding against typos.
    Fully local, no server round trip needed to decode either the name or
    the traits.
@@ -2916,14 +3070,19 @@ const B36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 //  - The PUBLIC version (SCHEMA_TO_PUBLIC_VERSION below) is a purely
 //    editorial label shown in UI copy. Development schemas 1-3 (the old,
 //    pre-redesign product) are never public. Schema 4 (already shipped)
-//    and schema 5 (this release: adds the depth-tier digit, see below)
-//    are both still "PersonaForge 1" -- nothing user-facing changed
-//    generation, an internal capability was just added. A future schema
-//    bump only becomes a new public number when a release earns one; that
-//    is a deliberate decision made at the time, not a formula.
+//    and schema 5 (adds the depth-tier digit, see below) were both
+//    "PersonaForge 1" while nothing user-facing changed generation. Release
+//    2.0.0 (the Compare article, lenses, characters/worlds/teams library and
+//    navigation) is the release that earned the next public number, so
+//    schema 5 is now "PersonaForge 2"; schema 4 codes stay "PersonaForge 1".
+//    A public number only changes when a release earns one: a deliberate
+//    decision made at the time, not a formula.
 const LEGACY_CODE_VERSION = 4; // frozen shape: 25 dim digits, no depth digit -- must decode forever, unchanged
 const CODE_VERSION = 5;        // current encode target: 25 dim digits + 1 depth-tier digit
-const SCHEMA_TO_PUBLIC_VERSION = { 4: 1, 5: 1 };
+const SCHEMA_TO_PUBLIC_VERSION = { 4: 1, 5: 2 };
+/* The release version (semver). One place: shown in the Terms footer, written in package.json (a test keeps the two equal) and quoted in the
+   README. It is independent of the code-format schema above and of the service worker's cache version, which changes on every shipped edit. */
+const FORGE_VERSION = "2.0.0";
 function publicVersionLabel(schemaVersion){
   const v = SCHEMA_TO_PUBLIC_VERSION[schemaVersion];
   return v ? `PersonaForge ${v}` : "PersonaForge";
@@ -2944,13 +3103,13 @@ function sanitizeName(name){
   return (name || "").trim().replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20);
 }
 
-function encodeCode(archetypeId, normDims, name, resultDepth){
+function encodeCode(archetypeId, fullDims, name, resultDepth){
   const archIdx = ARCHETYPES.findIndex(a => a.id === archetypeId);
   const archDigit = B36[archIdx] || "0";
   let digits = "";
   let checksum = archIdx;
   DIMENSIONS.forEach(dim => {
-    const shifted = Math.max(0, Math.min(20, (normDims[dim] || 0) + 10));
+    const shifted = clampFullDim(fullDims[dim] || 0) + 10;
     digits += B36[shifted];
     checksum += shifted;
   });
@@ -3000,12 +3159,12 @@ function decodeCode(code){
     if (digits.length !== expectedDigitCount) return null;
 
     let checksum = archIdx;
-    const normDims = emptyDims();
+    const fullDims = emptyDims();
     for (let i = 0; i < DIMENSIONS.length; i++){
       const val = B36.indexOf(digits[i]);
-      if (val < 0 || val > 20) return null;
+      if (val < 0 || val > FULL_DIM_MAX + 10) return null;
       checksum += val;
-      normDims[DIMENSIONS[i]] = val - 10;
+      fullDims[DIMENSIONS[i]] = val - 10;
     }
     let depthTier = null;
     if (hasDepthDigit){
@@ -3018,7 +3177,8 @@ function decodeCode(code){
 
     return {
       archetype: ARCHETYPES[archIdx],
-      normDims,
+      normDims: capDims(fullDims),
+      fullDims,
       name,
       version,
       // "short" | "balanced" | "deep" | null (unknown -- schema 4 codes
@@ -3040,7 +3200,7 @@ function decodeCode(code){
 // Profile/Growth pages, which already recompute fresh.
 function freshenDecoded(decoded){
   if (!decoded || decoded.obsolete) return decoded;
-  return { ...decoded, archetype: matchArchetype(decoded.normDims).primary };
+  return { ...decoded, archetype: matchArchetype(decoded.fullDims).primary };
 }
 
 // The exact message PF4 shows anywhere an obsolete PF1/PF2/PF3 code was
@@ -3200,9 +3360,12 @@ function computeCompatibility(profileA, profileB){
 
 /* ---- Generic signature scorer, reused by several profiles below -------- */
 function scoreBySignature(list, normDims){
+  // Calibrated (see DIM_CALIBRATION) and divided by the signature's length sqrt(sum w^2), so a 2-dimension entry and a 3-dimension entry
+  // compete evenly. Raw sums let a handful of high-baseline dimensions win every table (e.g. Black Dahlia 51%, Fog 52%, ESFJ 30%).
+  const rel = calibratedDims(normDims);
   return list.map(item => ({
     item,
-    score: item.signature.reduce((sum, s) => sum + (normDims[s.dim] || 0) * s.w, 0),
+    score: item.signature.reduce((sum, s) => sum + rel[s.dim] * s.w, 0) / Math.sqrt(item.signature.reduce((sum, s) => sum + s.w * s.w, 0) || 1),
   })).sort((a, b) => b.score - a.score);
 }
 
@@ -3349,9 +3512,10 @@ const CONTRADICTION_PAIRS = [
     explanation:"People can count on you to follow through, and you're still willing to bet on the uncertain option. Those two usually trade off against each other." },
 ];
 function computeContradictions(normDims){
-  const THRESHOLD = 2.5; // both dims must clear this (of -10..10) to count as genuinely, simultaneously true
+  const THRESHOLD = 2.5; // both dims must clear this (calibrated: about 0.7 spread above a typical quiz taker) to count as genuinely, simultaneously true
+  const rel = calibratedDims(normDims);   // raw values gave 3 "contradictions" to 76% of people; the engine's own comment says the list is often short or empty
   return CONTRADICTION_PAIRS
-    .map(c => ({ ...c, a: normDims[c.dimA] || 0, b: normDims[c.dimB] || 0 }))
+    .map(c => ({ ...c, a: rel[c.dimA], b: rel[c.dimB] }))
     .filter(c => c.a >= THRESHOLD && c.b >= THRESHOLD)
     .map(c => ({ ...c, strength: Math.min(c.a, c.b), aPct: pct(c.a), bPct: pct(c.b) }))
     .sort((x, y) => y.strength - x.strength)
@@ -3503,12 +3667,15 @@ const ATLAS_CATEGORY_CONFIG = {
   World: { label: "Worlds You'd Fit Into", count: 2, maxPerBucket: 2, minScore: 0.6 },
   HistoricalFigure: { label: "Historical Minds", count: 2, maxPerBucket: 1, minScore: 1.2 },
 };
+/* True once the character roster (js/forge/characters.js and its packs) is on this page. Pages that never show characters do not load it; on those pages
+   nothing may be computed from the older fallback scoring and STORED, or the same person would get two different "closest character" names. */
+function atlasRosterReady(){ return typeof Forge !== "undefined" && !!Forge.characters && Forge.characters.roster().length > 0; }
 function computeAtlasMatch(normDims){
   // Characters are matched, ranked and explained by ONE engine (js/forge/characters.js).
   // This function only delegates, so the Atlas, the timeline's "matched X" statements and the
   // Character Explanation page can never disagree. The scoring below remains for worlds and
   // historical minds, and as the fallback if the character engine isn't loaded on a page.
-  const FC = (typeof Forge !== "undefined" && Forge.characters && Forge.characters.roster().length) ? Forge.characters : null;
+  const FC = atlasRosterReady() ? Forge.characters : null;
   const byCategory = {};
   ATLAS_ENTITIES.forEach(e => { (byCategory[e.category] = byCategory[e.category] || []).push(e); });
 
@@ -3596,30 +3763,6 @@ function computeAtlasMatch(normDims){
   return sections;
 }
 
-/* ---- Atlas enrichment provider interface (v1.2, unused by default) -----
-   No providers are registered anywhere in this app -- this is the seam
-   a future one (AniList, TMDB, IGDB, OpenLibrary, Wikidata, ...) would
-   plug into without touching computeAtlasMatch/scoreAtlasEntity/
-   selectDiverseAtlas above. A provider only ever ADDS fields (image,
-   links, a richer description) to an entity already fully valid on its
-   own; the Atlas is complete and correct with zero providers registered,
-   which is also what keeps it working with no network and no API keys.
-   enrichAtlasEntity() is not called anywhere yet -- wiring it into
-   result.js's render path is future work, deliberately not done here
-   per "do NOT integrate APIs yet." */
-const ATLAS_PROVIDERS = [];
-function registerAtlasProvider(provider){ ATLAS_PROVIDERS.push(provider); }
-async function enrichAtlasEntity(entity){
-  let enriched = entity;
-  for (const provider of ATLAS_PROVIDERS){
-    try {
-      const extra = await provider.enrich(entity);
-      if (extra) enriched = { ...enriched, ...extra };
-    } catch (e) { /* provider unavailable or failed -- entity stays as local data, never blocks */ }
-  }
-  return enriched;
-}
-
 /* ---- Thinking, learning, decision profiles (Updates 8, 9, 10) ----------- */
 function computeThinkingProfile(normDims){ return computePercentageProfile(THINKING_CATEGORIES, normDims); }
 function computeLearningProfile(normDims){ return computePercentageProfile(LEARNING_CATEGORIES, normDims); }
@@ -3648,7 +3791,8 @@ function computeEntertainment(normDims){
 
 /* ---- Achievements ---------------------------------------------- */
 function computeAchievements(normDims){
-  return ACHIEVEMENTS.filter(a => a.test(normDims));
+  const rel = calibratedDims(normDims);
+  return ACHIEVEMENTS.filter(a => a.test(rel));
 }
 
 /* ---- Archetype extras: animal, element, symbol, hidden
@@ -3707,38 +3851,21 @@ function computeFunStats(normDims){
 /* ---- Personality confidence and stability ------------------------------- */
 /* -------------------------------------------------------------------------
    ALGORITHM: Assessment Confidence
-   Five components, matched one-to-one to what "confident" is actually
-   supposed to mean for a layered archetype+soul read, not a speed proxy
-   and not a single archetype-gap number:
-     - archetypeSeparation: how far the top archetype candidate is ahead
-                             of the runner-up (the original gap-based
-                             signal)
+   Five components, minus two penalties:
+     - archetypeSeparation: how far the top archetype is ahead of the
+                             runner-up
      - consistency:         agreement across paired situations that touch
-                             similar ground (computeConsistency)
-     - soulCertainty:       the equivalent gap-based signal for the 6 soul
-                             types — archetype and soul are determined
-                             together from the same answers, so soul
-                             ambiguity should drag overall confidence down
-                             exactly like archetype ambiguity does, not be
-                             invisible to it
-     - sinVirtueCertainty:  how polarized the 7 sin/virtue axes are (close
-                             to 50/50 on every axis means the "dominant"
-                             sin or virtue is barely dominant at all, a
-                             coin flip dressed up as an insight)
-     - tieBreakerScore:     did Balanced mode need the extra 15 questions
-                             beyond the 35-question checkpoint? Needing
-                             them is itself a signal the profile wasn't
-                             clear-cut going in, so it costs a modest
-                             amount even if the extra questions eventually
-                             cleared things up. Neutral (100) for Quick
-                             Read/Deep Dive, where the concept doesn't
-                             apply, and for Balanced runs that resolved at
-                             the checkpoint without needing them.
+                             similar ground (computePairAgreement)
+     - soulCertainty:       the same gap-based signal for the 6 soul types
+     - sinVirtueCertainty:  how polarized the 7 sin/virtue axes are
+     - tieBreakerScore:     how far past the pace's minimum the run had to
+                             go. Neutral (100) for Deep, whose length is fixed
+     - contradictionPenalty: grows with every contradiction, by less each
+                             time, towards CONTRADICTION_PENALTY_MAX
+     - noisePenalty:        applies when the answers look random
    When no session is available (a profile decoded from a shared code),
-   consistency and tieBreakerScore can't be measured, so overall is
-   computed from the three signals that only need normDims
-   (archetypeSeparation, soulCertainty, sinVirtueCertainty) with a visible
-   note explaining why. */
+   only the three signals that need nothing but normDims are used, with a
+   visible note explaining why. */
 function computeAssessmentConfidence(ranked, normDims, session){
   const gap = ranked[0].score - ranked[1].score;
   const archetypeSeparation = Math.max(0, Math.min(100, Math.round((gap / CONFIDENCE_SCALE) * 100)));
@@ -3769,39 +3896,31 @@ function computeAssessmentConfidence(ranked, normDims, session){
     };
   }
 
-  const consistencyResult = computeConsistency(session);
-  const consistency = consistencyResult.pct;
+  const consistency = computePairAgreement(session).pct;
 
-  // v2.0: one continuous adaptive flow rather than a fixed-mode checkpoint,
-  // so "needed extra questions beyond the baseline" is itself a signal
-  // regardless of which pace was chosen - going past this session's own
-  // minAdaptive (pace-specific: Quick Read's floor is lower than Deep
-  // Dive's) means confidence genuinely wasn't there yet at the earliest
-  // point this session was allowed to stop.
-  const sessionMin = session.minAdaptive || MIN_ADAPTIVE_QUESTIONS, sessionMax = session.maxQuestions || MAX_QUESTIONS;
+  // Going past the pace's own minimum means the read was not clear at the
+  // earliest point this session could have stopped.
+  const sessionMin = session.minAdaptive, sessionMax = session.maxQuestions;
   let tieBreakerScore = 100;
   if (session.cursor > sessionMin && sessionMax > sessionMin){
     const extra = Math.min(session.cursor - sessionMin, sessionMax - sessionMin);
     tieBreakerScore = Math.round(100 - (extra / (sessionMax - sessionMin)) * 40);
   }
 
-  // A validates:dim question disagreeing with the dimension's own earlier
-  // running direction is real evidence the person's answers aren't fully
-  // self-consistent on that trait - a plain, if small, certainty cost per
-  // contradiction, capped so a couple of genuinely ambivalent traits don't
-  // sink the whole read.
-  const contradictionPenalty = Math.min(20, (session.contradictions || 0) * 6);
+  const signals = computeAnswerSignals(session.answers);
+  const contradictionPenalty = computeContradictionPenalty(signals.contradictions);
+  const noisePenalty = computeNoisePenalty(signals.noiseIndex);
 
   const overall = Math.max(0, Math.min(100, Math.round(
     archetypeSeparation * 0.30 + consistency * 0.20 + soulCertainty * 0.20 +
-    sinVirtueCertainty * 0.15 + tieBreakerScore * 0.15 - contradictionPenalty
+    sinVirtueCertainty * 0.15 + tieBreakerScore * 0.15 - contradictionPenalty - noisePenalty
   )));
 
   return {
     confidencePct: overall, // kept as the headline field existing UI already reads
     stabilityPct,
     overall, consistency, archetypeSeparation, soulCertainty, sinVirtueCertainty, tieBreakerScore,
-    contradictions: session.contradictions || 0, contradictionPenalty,
+    contradictions: signals.contradictions, contradictionPenalty: Math.round(contradictionPenalty * 10) / 10,
     note: null,
   };
 }
@@ -3812,7 +3931,8 @@ function computeAssessmentConfidence(ranked, normDims, session){
    their "headline" type doesn't already advertise. */
 function computeHiddenTraits(normDims, archetype){
   const sigDims = new Set(archetype.signature.map(s => s.dim));
-  const outside = DIMENSIONS.filter(d => !sigDims.has(d)).map(d => ({ d, v: normDims[d] || 0 }));
+  const rel = calibratedDims(normDims);   // "hidden" = stands out relative to people; raw values named self-awareness/kindness for nearly everyone
+  const outside = DIMENSIONS.filter(d => !sigDims.has(d)).map(d => ({ d, v: rel[d] }));
   const hiddenStrengths = outside.filter(x => x.v > 0).sort((a,b) => b.v - a.v).slice(0, 3).map(x => DIM_LABELS[x.d]);
   const hiddenWeaknesses = outside.filter(x => x.v < 0).sort((a,b) => a.v - b.v).slice(0, 3).map(x => DIM_LABELS[x.d]);
   return { hiddenStrengths, hiddenWeaknesses };
@@ -3923,7 +4043,7 @@ function computeWhoComparisons(a, b, nameA, nameB){
 const ACTIVITY_TEMPLATES = [
   { dims:["risk","curiosity"], activity:"A spontaneous multi-city trip with no fixed itinerary", vacation:"Backpacking somewhere neither of you has been", business:"A scrappy early-stage venture that rewards moving fast", hobby:"Trying a new adrenaline sport together", weekend:"A last-minute road trip with no real plan",
     solveProblems:"By trying something and adjusting fast rather than mapping it out first", crisis:"You'd move first and figure out the plan while already moving", friendship:"Built fast, over a shared spontaneous story rather than a slow build-up" },
-  { dims:["creativity","openMindedness"], activity:"A collaborative art, music, or writing project", vacation:"A slow trip built around galleries, music, and local art scenes", business:"A creative studio or content brand", hobby:"Building something together with your hands", weekend:"A open-ended creative afternoon with zero deadline",
+  { dims:["creativity","openMindedness"], activity:"A collaborative art, music, or writing project", vacation:"A slow trip built around galleries, music, and local art scenes", business:"A creative studio or content brand", hobby:"Building something together with your hands", weekend:"An open-ended creative afternoon with zero deadline",
     solveProblems:"By reframing the problem itself before accepting the obvious answer", crisis:"You'd look for the unconventional way out others wouldn't consider", friendship:"Built on ideas you can only really have with each other" },
   { dims:["discipline","planning"], activity:"Training for something together with a real endpoint", vacation:"A well-planned trip with a clear itinerary and reservations made early", business:"An operations-heavy business that rewards consistency", hobby:"A shared fitness or skill-building routine", weekend:"A productive weekend with a satisfying list to check off",
     solveProblems:"By breaking it into steps and working the steps, in order", crisis:"You'd default to whatever the plan already accounted for", friendship:"Built slowly, through consistency shown over real time" },
@@ -4189,21 +4309,13 @@ function computeDeepCompatibility(profileA, profileB, nameA, nameB){
 
 /* -------------------------------------------------------------------------
    COMPARE 2.0
-   Everything computeDeepCompatibility doesn't already cover: a fixed
-   Overview scorecard (COMPARE_OVERVIEW_METRICS, read straight off the
-   categories list computeDeepCompatibility already scored, so the two
-   never disagree), a side-by-side "Layer Comparison" pulling from fields
+   Everything computeDeepCompatibility doesn't already cover: a side-by-side "Layer Comparison" pulling from fields
    that already exist per-profile (archetype narrative fields, soul type,
    sin/virtue, thinking/decision profiles, fun stats — nothing here is
    newly authored data, just newly paired up), and a generic per-dimension
    agree/disagree/balance pass that replaces "just a percentage" with an
    actual reason, built from the same normDims two profiles already carry.
 ------------------------------------------------------------------------- */
-function computeCompareOverview(categories){
-  const byName = {};
-  categories.forEach(c => { byName[c.name] = c.score; });
-  return COMPARE_OVERVIEW_METRICS.map(m => ({ label: m.label, score: byName[m.category] || 0 }));
-}
 
 // Friction-prone dims: a large gap here is worth calling out as a real
 // conflict risk, not just "a difference" — these are the defaults people
@@ -4419,10 +4531,11 @@ const CROSS_DIMENSION_INSIGHTS = [
 ];
 
 function computeCrossDimensionInsights(normDims){
-  const THRESHOLD = 3; // normDims run roughly -10..10; needs a real lean, not noise
+  const THRESHOLD = 3; // calibrated scale (about 0.9 spread from a typical quiz taker): needs a real lean, not noise
   const insights = [];
+  const rel = calibratedDims(normDims);
   CROSS_DIMENSION_INSIGHTS.forEach(rule => {
-    const av = normDims[rule.a] || 0, bv = normDims[rule.b] || 0;
+    const av = rel[rule.a], bv = rel[rule.b];
     const aOk = rule.dir[0] > 0 ? av >= THRESHOLD : av <= -THRESHOLD;
     const bOk = rule.dir[1] > 0 ? bv >= THRESHOLD : bv <= -THRESHOLD;
     if (aOk && bOk) insights.push({ a:rule.a, b:rule.b, text:rule.text });
@@ -4436,13 +4549,13 @@ function computeCrossDimensionInsights(normDims){
    remaining fantasy/fun profile extras.
    ========================================================================= */
 
-/* ---- Consistency check ---------------------------------------------------
-   Only counts pairs where both questions actually got asked in this run,
+/* ---- Paired-question agreement -------------------------------------------
+   One input to confidence and to the Consistency metric. Only counts pairs where both questions actually got asked in this run,
    since the adaptive engine won't hit every pair every time. Two answers
    "agree" if they moved their shared dimension in the same direction.
    Falls back to a neutral baseline when too few pairs were asked to say
    anything meaningful. */
-function computeConsistency(session){
+function computePairAgreement(session){
   const answeredById = {};
   session.answers.forEach(a => { if (a) answeredById[a.questionId] = a; });
   let agree = 0, total = 0;
@@ -4459,6 +4572,211 @@ function computeConsistency(session){
   }
   const pct = Math.round((agree / total) * 100);
   return { pct, pairsChecked: total, note: `Based on ${total} pair${total === 1 ? "" : "s"} of separate situations that touch similar ground.` };
+}
+
+/* =========================================================================
+   RELIABILITY ENGINE
+   Reads the answers themselves, not the personality they add up to.
+   Pure functions of the ordered answer list, so an edited or resumed
+   session always gives the same numbers as an uninterrupted one.
+     computeAnswerSignals   contradictions, coherence, reversals, patterns
+     computeConsistency     0-100, shown on the result page
+     noiseIndex             0-100, internal only
+     computeInformationGain 0-100 per answer, drives the stopping engine
+   ========================================================================= */
+
+/* ---- Answer coherence ----------------------------------------------------
+   Most options are written trait-positive, so the raw sign of an answer says
+   little. What does say something is the choice made relative to the options
+   turned down. Each option becomes a vector of its deltas minus the average
+   of that question's options. Someone answering from a real disposition
+   keeps choosing vectors that point the same way; random picks point
+   nowhere. Summed over every pair of answers and divided by the spread that
+   random picks would show on the same questions, this gives a z-score:
+   about 0 for random answers, growing with length for structured ones. */
+const _optionVectors = new Map();
+function optionVectors(questionId){
+  if (_optionVectors.has(questionId)) return _optionVectors.get(questionId);
+  const options = QUESTIONS_BY_ID[questionId].options;
+  const vectors = options.map(o => DIMENSIONS.map(d =>
+    (o.d[d] || 0) - options.reduce((s, x) => s + (x.d[d] || 0), 0) / options.length));
+  _optionVectors.set(questionId, vectors);
+  return vectors;
+}
+function dotVectors(a, b){
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+  return sum;
+}
+const _pairVariance = new Map();
+function pairVariance(idA, idB){
+  const key = idA < idB ? `${idA}|${idB}` : `${idB}|${idA}`;
+  if (_pairVariance.has(key)) return _pairVariance.get(key);
+  const A = optionVectors(idA), B = optionVectors(idB);
+  let sum = 0;
+  A.forEach(a => B.forEach(b => { sum += dotVectors(a, b) ** 2; }));
+  const variance = sum / (A.length * B.length);
+  _pairVariance.set(key, variance);
+  return variance;
+}
+
+/* Longest stretch explained by a fixed clicking pattern (A A A..., A B A B...,
+   A B C A B C...): how many answers in a row repeat the one `lag` places back. */
+function longestPositionPattern(answers){
+  let longest = 0;
+  [1, 2, 3].forEach(lag => {
+    let run = 0;
+    for (let i = lag; i < answers.length; i++){
+      run = answers[i].optionIndex === answers[i - lag].optionIndex ? run + 1 : 0;
+      longest = Math.max(longest, run);
+    }
+  });
+  return longest;
+}
+
+function computeAnswerSignals(allAnswers){
+  const answers = (allAnswers || []).filter(a => a && QUESTIONS_BY_ID[a.questionId]);
+  const direction = {};                         // running sign per dimension
+  const running = {};
+  const profile = DIMENSIONS.map(() => 0);      // running sum of chosen option vectors
+  let contradictions = 0, remeasured = 0, reversals = 0, agreement = 0, variance = 0;
+
+  answers.forEach((a, i) => {
+    const dim = QUESTIONS_BY_ID[a.questionId].validates;
+    const sign = dim ? Math.sign(a.d[dim] || 0) : 0;
+    if (sign && direction[dim]){
+      remeasured++;
+      if (sign !== direction[dim]) contradictions++;
+    }
+    Object.entries(a.d).forEach(([d, v]) => {
+      running[d] = (running[d] || 0) + v;
+      if (running[d]) direction[d] = Math.sign(running[d]);
+    });
+
+    const vector = optionVectors(a.questionId)[a.optionIndex];
+    const pull = dotVectors(profile, vector);
+    agreement += pull;
+    if (pull < 0) reversals++;
+    for (let j = 0; j < i; j++) variance += pairVariance(answers[j].questionId, a.questionId);
+    vector.forEach((v, k) => { profile[k] += v; });
+  });
+
+  const n = answers.length;
+  const coherence = variance > 0 ? agreement / Math.sqrt(variance) : 0;
+  const signals = {
+    n, contradictions, coherence,
+    contradictionRate: (contradictions + 0.9) / (remeasured + 3),   // starts at a typical 0.3 until there is evidence
+    reversalRate: (reversals + 1.5) / (n + 5),
+    longestPattern: longestPositionPattern(answers),
+  };
+  signals.noiseIndex = computeNoiseIndex(signals);
+  return signals;
+}
+
+const clamp01 = v => Math.max(0, Math.min(1, v));
+
+/* ---- Contradiction penalty ------------------------------------------------
+   Every contradiction costs less than the one before it:
+   1 costs 3.6 points, 2 cost 6.6, 4 cost 11, 10 cost 17.3, never above 20. */
+const CONTRADICTION_PENALTY_MAX = 20;
+function computeContradictionPenalty(count){
+  return CONTRADICTION_PENALTY_MAX * (1 - Math.exp(-(count || 0) / 5));
+}
+
+/* ---- Noise Index (internal, never displayed) ------------------------------
+   0 = clearly structured, 100 = indistinguishable from random clicking.
+   Coherence decides most of it, because contradictions alone cannot tell a
+   complex person from a random one: both contradict themselves about as
+   often, but a complex person's answers still hang together. A mechanical
+   clicking pattern overrides everything else. */
+function computeNoiseIndex(signals){
+  if (signals.n < 5) return 0;
+  const structureless = 1 / (1 + Math.exp((signals.coherence - 1.2) / 0.5));
+  const swings = clamp01((signals.reversalRate - 0.2) / 0.35);
+  const contradicting = clamp01((signals.contradictionRate - 0.25) / 0.4);
+  const mechanical = clamp01((signals.longestPattern - 6) / 5);
+  const base = structureless * 0.7 + swings * 0.15 + contradicting * 0.15;
+  return Math.round(Math.max(base, mechanical) * 100);
+}
+// Costs nothing up to 30, then up to 30 points of confidence.
+function computeNoisePenalty(noiseIndex){
+  return clamp01((noiseIndex - 30) / 70) * 30;
+}
+
+/* ---- Consistency ----------------------------------------------------------
+   How steadily someone answered, 0-100. Built only from the answers, never
+   from how clear the resulting personality is, so an evenly balanced person
+   can be very consistent with low confidence, and the reverse. */
+const CONSISTENCY_LABELS = [
+  [95, "Very Stable"], [80, "Stable"], [65, "Moderately Stable"],
+  [45, "Variable"], [20, "Highly Variable"], [0, "Extremely Inconsistent"],
+];
+function consistencyLabel(pct){
+  return CONSISTENCY_LABELS.find(([floor]) => pct >= floor)[1];
+}
+function computeConsistency(session){
+  const signals = computeAnswerSignals(session.answers);
+  const pairs = computePairAgreement(session);
+  const n = signals.n;
+
+  // Coherence per answer, pulled towards a typical 0.1 while evidence is thin.
+  const coherence = (signals.coherence + 0.1 * 10) / (n + 10);
+  const pairAgreement = (pairs.pairsChecked * pairs.pct / 100 + 0.7 * 4) / (pairs.pairsChecked + 4);
+  const last = (session.trace || [])[n - 1];
+  const leadChangeRate = last ? last.leadChanges / Math.max(1, n) : 0;
+
+  const steadiness = clamp01(coherence / 0.16) * 0.5
+    + (1 - signals.contradictionRate) * 0.15
+    + pairAgreement * 0.1
+    + (1 - clamp01(signals.reversalRate / 0.6)) * 0.15
+    + (1 - clamp01(leadChangeRate / 0.4)) * 0.1;
+  const revised = Math.min(12, (session.revisions || 0) * 1.5);
+  const mechanical = clamp01((signals.longestPattern - 6) / 5) * 40;
+  // Random answers land near 0.3 and a fully steady run near 0.9; stretched
+  // so those two fall in "Highly Variable" and "Very Stable".
+  const pct = Math.max(0, Math.min(100, Math.round(steadiness * 124 - 14 - revised - mechanical)));
+  return {
+    pct, label: consistencyLabel(pct), pairsChecked: pairs.pairsChecked,
+    note: `Based on how well your ${n} answers agree with each other, with ${signals.contradictions} contradiction${signals.contradictions === 1 ? "" : "s"} among them.`,
+  };
+}
+
+/* ---- Information gain ------------------------------------------------------
+   How much one answer changed the read, 0-100. Six movements, each scaled so
+   that 1 is about the largest single-answer change seen past calibration. */
+function shareOf(scores, spread){
+  const max = Math.max(...scores);
+  const weights = scores.map(s => Math.exp((s - max) / spread));
+  const total = weights.reduce((a, b) => a + b, 0);
+  return weights.map(w => w / total);
+}
+function computeReadState(session, normDims, ranked, confidence){
+  const byId = (list, id) => list.slice().sort((a, b) => id(a) < id(b) ? -1 : 1).map(x => x.score);
+  return {
+    dims: DIMENSIONS.map(d => normDims[d]),
+    archetypes: shareOf(byId(ranked, r => r.archetype.id), 3),
+    souls: shareOf(byId(scoreSoulTypes(normDims), r => r.item.name), 3),
+    tag: computeRecommendationProfile(normDims).primary.id,
+    careers: computeCareers(normDims).slice(0, 5).map(c => c.name),
+    evidence: DIMENSIONS.reduce((s, d) => s + getDimensionConfidence(session, d), 0) / DIMENSIONS.length,
+    confidence,
+  };
+}
+function computeInformationGain(before, after){
+  if (!before) return 100;
+  const shift = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / 2;
+  const norm = v => Math.sqrt(dotVectors(v, v));
+  const lengths = norm(before.dims) * norm(after.dims);
+  const angle = lengths ? Math.acos(Math.max(-1, Math.min(1, dotVectors(before.dims, after.dims) / lengths))) : Math.PI / 2;
+  const newCareers = after.careers.filter(c => !before.careers.includes(c)).length / after.careers.length;
+  const gain =
+      clamp01(angle / 0.6) * 0.25
+    + clamp01(shift(before.archetypes, after.archetypes) / 0.6) * 0.25
+    + clamp01(shift(before.souls, after.souls) / 0.6) * 0.15
+    + ((before.tag === after.tag ? 0 : 0.5) + newCareers * 0.5) * 0.1
+    + clamp01((after.confidence - before.confidence) / 25) * 0.1
+    + clamp01((after.evidence - before.evidence) / 0.05) * 0.15;
+  return Math.round(gain * 1000) / 10;
 }
 
 /* ---- Framework approximations (secondary to the PersonaForge archetype) - */
@@ -4481,9 +4799,10 @@ function computeEnneagram(normDims){
 }
 function computeMBTI(normDims){
   let type = "";
+  const rel = calibratedDims(normDims);   // each axis asks which SIDE this person leans to, so it is read against the typical quiz taker, not against 0
   MBTI_AXES.forEach(axis => {
-    const posSum = axis.posDims.reduce((s,d) => s + getDimensionScore(normDims,d), 0);
-    const negSum = axis.negDims.reduce((s,d) => s + getDimensionScore(normDims,d), 0);
+    const posSum = axis.posDims.reduce((s,d) => s + rel[d], 0);
+    const negSum = axis.negDims.reduce((s,d) => s + rel[d], 0);
     const positive = (posSum - negSum) >= 0;
     type += positive ? axis.letters[0] : axis.letters[1];
   });
@@ -4513,9 +4832,10 @@ const MBTI_LETTER_MEANINGS = {
   J: "Prefers a decided plan, comfortable committing early, prefers structure to open-endedness.",
 };
 function computeMBTIBreakdown(normDims){
+  const rel = calibratedDims(normDims);
   return MBTI_AXES.map(axis => {
-    const posSum = axis.posDims.reduce((s,d) => s + getDimensionScore(normDims,d), 0);
-    const negSum = axis.negDims.reduce((s,d) => s + getDimensionScore(normDims,d), 0);
+    const posSum = axis.posDims.reduce((s,d) => s + rel[d], 0);
+    const negSum = axis.negDims.reduce((s,d) => s + rel[d], 0);
     const maxPossible = (axis.posDims.length + axis.negDims.length) * 10 || 10;
     const diff = posSum - negSum;
     const strengthPct = Math.max(0, Math.min(100, Math.round(((diff + maxPossible) / (2 * maxPossible)) * 100)));
@@ -4803,14 +5123,45 @@ function buildProfileExtras(normDims, archetype, ranked, session){
   };
 }
 
+// A targeted retake asks a handful of questions about an existing profile, too
+// few to judge consistency on, so it keeps that profile's stored value.
+function resultConsistency(session){
+  if (!session.targeted) return computeConsistency(session);
+  return storedConsistency(getFullTimeline().find(h => h.code === session.targeted.priorCode));
+}
+// Only values saved under the current definition; older ones measured something else.
+const CONSISTENCY_VERSION = 2;
+function storedConsistency(entry){
+  if (!entry || entry.consistencyVersion !== CONSISTENCY_VERSION || typeof entry.consistencyPct !== "number") return null;
+  return { pct: entry.consistencyPct, label: consistencyLabel(entry.consistencyPct), note: "Measured from your answers when you took this assessment." };
+}
+
+/* ---- Quiz analytics -------------------------------------------------------
+   Internal log of how each run went (QuizSession.analytics). Stays on this
+   device, is never shown or exported, and is wiped by "Delete everything". */
+const QUIZ_ANALYTICS_KEY = "pf_quiz_analytics";
+const QUIZ_ANALYTICS_CAP = 20;
+function getQuizAnalytics(){
+  try{
+    const log = JSON.parse(localStorage.getItem(QUIZ_ANALYTICS_KEY) || "[]");
+    return Array.isArray(log) ? log : [];
+  } catch(e){ return []; }
+}
+function recordQuizAnalytics(session){
+  try{
+    const log = getQuizAnalytics().concat({ ...session.analytics(), timestamp: Date.now() });
+    localStorage.setItem(QUIZ_ANALYTICS_KEY, JSON.stringify(log.slice(-QUIZ_ANALYTICS_CAP)));
+  } catch(e){ /* storage unavailable, skip silently */ }
+}
+
 /* Takes the session explicitly (rather than reading a global) since this
    runs on quiz.html, where the quiz session lives, and its result then
    travels to result.html for display. */
 function computeResult(session){
-  const normDims = session.normalizedDims();
-  const match = matchArchetype(normDims);
+  const fullDims = session.fullDims(), normDims = capDims(fullDims);
+  const match = matchArchetype(fullDims);
   const resultDepth = (session.meta && session.meta.resultDepth) || PACE_TO_DEPTH[session.pace] || "balanced";
-  const code = encodeCode(match.primary.id, normDims, session.name, resultDepth);
+  const code = encodeCode(match.primary.id, fullDims, session.name, resultDepth);
   const result = {
     name: session.name || "",
     // Written back explicitly (not just spread from session.meta) so the
@@ -4827,7 +5178,7 @@ function computeResult(session){
     careers: computeCareers(normDims),
     relationships: computeRelationshipStyles(normDims),
     traits: computeMeasuredTraits(normDims),
-    consistency: computeConsistency(session),
+    consistency: resultConsistency(session),
     // Real count, not an estimate -- the Confidence Engine (v1.7) wants
     // genuine evidence ("1,900 answered questions"), not a guess derived
     // from pace/depth after the fact.
@@ -4846,6 +5197,7 @@ function computeResult(session){
   localStorage.setItem("pf_last_code", code);
   saveToTimeline(result);
   ensureLocalProfile(result);
+  recordQuizAnalytics(session);
   clearQuizProgress();
   return result;
 }
@@ -4970,7 +5322,7 @@ const PROFILES_INDEX_KEY = "pf_profiles_index";
 // of this device's own profiles, not duplicated per profile.
 const PROFILE_SCOPED_KEYS = [
   "pf_local_profile", "pf_history", "pf_journal_entries", "pf_last_code",
-  "pf_suggestion_feedback", "pf_quiz_progress", "pf_onboarding_progress",
+  "pf_suggestion_feedback", "pf_quiz_progress", "pf_onboarding_progress", "pf_quiz_analytics",
 ];
 
 function getProfilesIndex(){
@@ -5310,9 +5662,10 @@ const RECOMMENDATION_UNUSED_DIMS = DIMENSIONS.filter(d =>
   !RECOMMENDATION_TAGS.some(t => t.signature.some(s => s.dim === d))
 );
 function computeRecommendationProfile(normDims){
+  const rel = calibratedDims(normDims);   // same calibrated read as the archetype and soul scores (see DIM_CALIBRATION)
   const ranked = RECOMMENDATION_TAGS.map(item => {
     const totalWeight = item.signature.reduce((sum, s) => sum + Math.abs(s.w), 0);
-    const raw = item.signature.reduce((sum, s) => sum + (normDims[s.dim] || 0) * s.w, 0);
+    const raw = item.signature.reduce((sum, s) => sum + rel[s.dim] * s.w, 0);
     const score = raw * (RECOMMENDATION_TAG_MAX_WEIGHT / totalWeight);
     return { item, score };
   })
@@ -5645,6 +5998,7 @@ function saveToTimeline(result){
       soul: result.soul ? result.soul.name : null,
       confidencePct: result.confidence ? result.confidence.confidencePct : null,
       consistencyPct: result.consistency ? result.consistency.pct : null,
+      consistencyVersion: result.consistency ? CONSISTENCY_VERSION : null,
       depth: (result.meta && result.meta.resultDepth) || null,
       questionCount: typeof result.questionCount === "number" ? result.questionCount : null,
       normDims: result.normDims,
@@ -5698,7 +6052,7 @@ function ensureTimelineSnapshotFields(h){
     h.contradictionLabels = computeContradictions(h.normDims).map(c => c.label);
     changed = true;
   }
-  if (h.atlasTopMatchName === undefined){
+  if (h.atlasTopMatchName === undefined && atlasRosterReady()){      // a page without the roster leaves it for one that has it
     const atlas = computeAtlasMatch(h.normDims);
     h.atlasTopMatchName = (atlas.find(s => s.category === "Character") || {}).items?.[0]?.name || null;
     changed = true;
@@ -5883,6 +6237,8 @@ function applyStoredConfidence(extras, code){
   if (entry && typeof entry.confidencePct === "number"){
     extras.confidence = { ...extras.confidence, confidencePct: entry.confidencePct, overall: entry.confidencePct };
   }
+  const consistency = storedConsistency(entry);
+  if (consistency) extras.consistency = consistency;
   return extras;
 }
 
@@ -5902,7 +6258,7 @@ function buildResultFromLatestTimeline(){
   // -- those pages already have a graceful empty state, and there is no
   // safe profile to reconstruct from an old code anyway.
   if (!decoded || decoded.obsolete) return null;
-  const match = matchArchetype(decoded.normDims);
+  const match = matchArchetype(decoded.fullDims);
   const extras = applyStoredConfidence(
     buildProfileExtras(decoded.normDims, match.primary, match.ranked, null),
     entry.code
@@ -5939,7 +6295,9 @@ function computeGrowthTimeline(result){
 
   base.majorChanges = deltas.filter(x => Math.abs(x.delta) >= 12).sort((a,b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0,5)
     .map(x => ({ label: DIM_LABELS[x.d], before: x.before, after: x.after, delta: x.delta }));
-  base.unchangedTraits = deltas.filter(x => Math.abs(x.delta) <= 3).map(x => DIM_LABELS[x.d]).slice(0,6);
+  const unchanged = deltas.filter(x => Math.abs(x.delta) <= 3).map(x => DIM_LABELS[x.d]);
+  base.unchangedTraits = unchanged.slice(0,6);   // what the page lists
+  base.unchangedCount = unchanged.length;        // what the badge counts (it used the 6-item list, so "Steady & Consistent" could never be earned)
   base.improvedTendencies = deltas.filter(x => GROWTH_CODED_DIMS.includes(x.d) && x.delta >= 6)
     .sort((a,b) => b.delta - a.delta).map(x => ({ label: DIM_LABELS[x.d], delta: x.delta }));
 
@@ -5954,12 +6312,15 @@ function computeGrowthTimeline(result){
   const currentConfidentEnough = !result.confidence || result.confidence.confidencePct >= NOISE_GUARD_CONFIDENCE;
   const shiftIsTrustworthy = prevConfidentEnough && currentConfidentEnough;
 
-  const prevArchetypeId = previous.archetypeId || (ARCHETYPES.find(a => a.name === previous.archetype) || {}).id;
+  // Compare against the model's CURRENT read of the stored dimensions whenever they exist: the archetype/soul saved with an old entry came from an
+  // older scoring model (before DIM_CALIBRATION), and comparing it with today's would report a "shift" nobody lived through.
+  const prevFullDims = (decodeCode(previous.code || "") || {}).fullDims || previous.normDims;
+  const prevArchetypeId = prevFullDims ? matchArchetype(prevFullDims).primary.id : (previous.archetypeId || (ARCHETYPES.find(a => a.name === previous.archetype) || {}).id);
   if (prevArchetypeId && prevArchetypeId !== result.archetype.id && shiftIsTrustworthy){
     base.archetypeChange = { changed: true, from: previous.archetype, to: result.archetype.name };
     base.badges.push("Archetype Shift");
   }
-  const prevSoulName = previous.soul || (previous.normDims ? computeSoulType(previous.normDims).name : null);
+  const prevSoulName = previous.normDims ? computeSoulType(previous.normDims).name : (previous.soul || null);
   const currentSoulName = result.soul ? result.soul.name : computeSoulType(result.normDims).name;
   if (prevSoulName && prevSoulName !== currentSoulName && shiftIsTrustworthy){
     base.soulChange = { changed: true, from: prevSoulName, to: currentSoulName };
@@ -5974,7 +6335,7 @@ function computeGrowthTimeline(result){
 
   if (retakeCount >= 3) base.badges.push(`${retakeCount} Retakes`);
   if (base.improvedTendencies.length >= 2) base.badges.push("Consistent Growth");
-  if (base.majorChanges.length === 0 && base.unchangedTraits.length >= 15) base.badges.push("Steady & Consistent");
+  if (base.majorChanges.length === 0 && base.unchangedCount >= 15) base.badges.push("Steady & Consistent");
 
   return base;
 }
@@ -6099,7 +6460,7 @@ function buildResultFromDecoded(decoded, code){
   // reaches a result this way (reloading/bookmarking your own result,
   // viewing someone else's shared code) -- same single source already used
   // by computeResult() and buildResultFromLatestTimeline().
-  const match = matchArchetype(normDims);
+  const match = matchArchetype(decoded.fullDims);
   // applyStoredConfidence: decodeCode() has no confidence field to fall
   // back on (it isn't part of the code string), but this device's own
   // timeline does, if this code happens to be one of this device's own

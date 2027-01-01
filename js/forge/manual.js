@@ -163,7 +163,7 @@
       rule("co4", "t", ["analysis", "initiative"], GAP("analysis", "initiative", 3), "I'll want to understand the plan before I begin, then I'm reliable."),
       rule("co5", "w", ["warmth"], H("warmth"), "I'll check how everyone's doing and don't mind taking the supportive role."),
       rule("co6", "w", ["compete"], H("compete"), "I'd like us to set a target and beat it."),
-      rule("co7", "i", ["invent"], H("invent"), "I'll bring options and the odd odd idea. Treat them as drafts, not demands."),
+      rule("co7", "i", ["invent"], H("invent"), "I'll bring options and the odd wild idea. Treat them as drafts, not demands."),
       rule("co8", "i", ["persist", "structure"], AND(H("persist"), H("structure")), "I'll be the one who finishes the last 10%."),
     ]},
   ];

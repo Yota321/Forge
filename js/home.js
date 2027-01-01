@@ -105,7 +105,7 @@ function renderLanding(){
         <div class="lp-hero-text">
           <div class="eyebrow accent">DISCOVER &middot; COMPARE &middot; EVOLVE</div>
           <h1>Small Pieces.<br>A Bigger <span class="accent-text">You.</span></h1>
-          <p class="lp-sub">A personality read that actually adapts to you. Answer real scenarios, not a survey, and watch it change direction as it gets to know you. About seven minutes, entirely on your device.</p>
+          <p class="lp-sub">A personality read that actually adapts to you. Answer real scenarios, not a survey, and watch it change direction as it gets to know you. Between 10 and 50 questions, depending on the length you choose, entirely on your device.</p>
 
           ${savedQuiz ? `
           <div class="card glass lp-status-card">
@@ -367,7 +367,7 @@ function renderSharedLinkInterstitial(){
   // in engine.js. Recomputing fresh means this interstitial can never show
   // a different archetype than the result page "View Profile" hands off
   // to right after.
-  const a = matchArchetype(decoded.normDims).primary;
+  const a = matchArchetype(decoded.fullDims).primary;
   setAccentColors(a.colors[0], a.colors[1]);
   setPageTitle(decoded.name ? `${decoded.name}'s Profile` : "Shared Profile");
   const hasOwnProfile = !!localStorage.getItem("pf_last_code");

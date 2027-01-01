@@ -26,32 +26,19 @@ function pickCuratedQuote(){
   const q = IMPROVE_CURATED_QUOTES[Math.floor(Math.random() * IMPROVE_CURATED_QUOTES.length)];
   return { text: q.text, author: q.author, source: "curated" };
 }
-// zenquotes.io's /random endpoint: keyless, no auth, CORS-enabled. A short
-// timeout and a broad try/catch mean any failure (offline, blocked,
-// slow, unexpected shape) falls straight back to the curated list above
-// with no visible error, since this is a nice-to-have, not core content.
+// The daily line is picked from the curated list above, on this device. (It used to ask a live-quote service for a quote, which browsers always
+// refuse - that API sends no CORS header - so every visit logged a console error and sent a request that could never succeed.)
 async function fetchDailyQuote(){
-  try{
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 4000);
-    const res = await fetch("https://zenquotes.io/api/random", { signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error("bad status");
-    const data = await res.json();
-    if (Array.isArray(data) && data[0] && data[0].q){
-      return { text: data[0].q, author: data[0].a || "unknown", source: "live" };
-    }
-    throw new Error("unexpected shape");
-  } catch(e){
-    return pickCuratedQuote();
-  }
+  return pickCuratedQuote();
 }
 
 /* ---------------- Weather-shaped suggestion -------------------------------
    open-meteo.com: keyless, no auth, CORS-enabled. Needs the browser's own
    geolocation permission; if that's denied, times out, or the fetch
    fails for any reason, this falls back to a suggestion that doesn't
-   depend on weather at all. */
+   depend on weather at all.
+   Privacy: nothing is requested while the page loads. The location prompt and the weather request happen only after the person
+   presses "Use my local weather" - or on load when the browser says location was ALREADY granted to this site (no prompt appears). */
 function genericWalkSuggestion(){
   return { text: "No weather read available right now, take a few minutes outside if you can, or just sit with one of today's music picks.", source: "fallback" };
 }
@@ -64,6 +51,10 @@ function weatherCodeToSuggestion(code, tempC){
   if (code >= 71 && code <= 77) return { text: `Snow where you are (${t}°C). A short bundled-up walk, or a warm drink and today's music picks.`, source: "live" };
   if (code >= 80) return { text: `Stormy conditions (${t}°C). Best to stay in, today's reflection prompts are a good use of that time.`, source: "live" };
   return { text: `${t}°C where you are right now. Any of today's habits should work fine.`, source: "live" };
+}
+function weatherPermission(){
+  try{ if (navigator.permissions && navigator.permissions.query) return navigator.permissions.query({ name: "geolocation" }).then(p => p.state, () => "prompt"); } catch(e){ /* fall through */ }
+  return Promise.resolve("prompt");
 }
 function fetchWeatherSuggestion(){
   return new Promise((resolve) => {
@@ -146,6 +137,7 @@ function renderImprove(){
         <div class="nav-menu-sep" style="margin:14px 0"></div>
         <h4 aria-level="2">If you're stepping outside</h4>
         <p id="improveWeatherText" style="min-height:20px">Checking conditions&hellip;</p>
+        <button type="button" class="btn btn-ghost btn-sm" id="improveWeatherBtn" onclick="improveUseWeather()" hidden>Use my local weather</button>
       </div>
 
       <div class="grid-2" style="margin-top:14px">
@@ -189,9 +181,21 @@ function renderImprove(){
     if (t) t.textContent = `“${q.text}”`;
     if (au) au.textContent = `— ${q.author}`;
   });
-  fetchWeatherSuggestion().then(w => {
+  const showWeather = (w) => {
     const t = document.getElementById("improveWeatherText");
     if (t) t.textContent = w.text;
+    const b = document.getElementById("improveWeatherBtn");
+    if (b) b.hidden = w.source === "live";
+  };
+  weatherPermission().then(state => { if (state === "granted") fetchWeatherSuggestion().then(showWeather); else showWeather(genericWalkSuggestion()); });
+}
+function improveUseWeather(){
+  const b = document.getElementById("improveWeatherBtn"), t = document.getElementById("improveWeatherText");
+  if (b) b.disabled = true;
+  if (t) t.textContent = "Checking conditions…";
+  fetchWeatherSuggestion().then(w => {
+    if (t) t.textContent = w.text;
+    if (b){ b.disabled = false; b.hidden = w.source === "live"; }
   });
 }
 

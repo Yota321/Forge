@@ -400,7 +400,8 @@ const QR = (function(){
    ========================================================================= */
 
 const root = document.getElementById("app");
-let soundOn = localStorage.getItem("pf_sound") !== "off";
+/* Sound is OFF unless the person has switched it on themselves: no stored preference means off. */
+let soundOn = (() => { try{ return localStorage.getItem("pf_sound") === "on"; } catch(e){ return false; } })();
 let currentTheme = localStorage.getItem("pf_theme") === "light" ? "light" : "dark";
 
 /* ---------------- theme (light / dark) ------------------------------------
@@ -480,6 +481,23 @@ function setPageTitle(suffix){
   document.title = suffix ? `Forge \u2022 ${suffix}` : AUTHORED_TITLE;
 }
 
+/* "Skip to main content": the first stop for a keyboard or screen-reader user. Every page draws its top bar inside #app, so the link moves focus to the
+   page's own heading (the first level-1 heading) rather than to the container. Hidden until it has focus. */
+function installSkipLink(){
+  if (document.getElementById("skipLink") || !document.body) return;
+  const a = document.createElement("a");
+  a.id = "skipLink"; a.className = "skip-link"; a.href = "#main-content"; a.textContent = "Skip to main content";
+  a.addEventListener("click", e => {
+    e.preventDefault();
+    const t = document.querySelector("h1, [aria-level='1']") || document.getElementById("app");
+    if (!t) return;
+    if (!t.hasAttribute("tabindex")) t.setAttribute("tabindex", "-1");
+    t.focus(); try{ t.scrollIntoView({ block: "start" }); } catch(err){ /* ignore */ }
+  });
+  document.body.insertBefore(a, document.body.firstChild);
+}
+installSkipLink();
+
 function updateBrandLogo(){
   const path = currentTheme === "light" ? "assets/Logo_black.svg" : "assets/Logo_white.svg";
   const navLogo = document.getElementById("navLogo");
@@ -507,9 +525,11 @@ function click(freq = 440, dur = 0.045){
    BG.mp3 lives in the assets folder, loaded via
    the <audio id="bgMusic"> element outside #app so it keeps playing
    across every screen re-render instead of restarting. The same speaker
-   icon that mutes the tiny click sounds controls this too. Browsers
-   block audio autoplay until a real user gesture, so playback is
-   attempted on the first interaction anywhere on the page, once. */
+   control that switches the tiny click sounds on controls this too.
+   Music never starts by itself: with no stored preference sound is off and
+   nothing plays. Only someone who pressed the sound control (which stores
+   "on") has music resume on their first interaction after a page change,
+   because browsers will not play audio before a gesture. */
 const bgMusic = document.getElementById("bgMusic");
 if (bgMusic){
   bgMusic.volume = 0.35;
@@ -754,7 +774,7 @@ function topBar(showBack){
       <div class="nav-menu-sep"></div>
       <div class="nav-menu-code">
         <label for="quickCode">Have someone's code?</label>
-        <input type="text" id="quickCode" placeholder="Name-PF4-...">
+        <input type="text" id="quickCode" placeholder="Name-PF5-...">
         <div class="nav-menu-code-row">
           <button class="btn btn-ghost btn-sm" onclick="viewProfileFromCode()">View</button>
           <button class="btn btn-ghost btn-sm" onclick="quickCompareGo()">Compare</button>
@@ -950,7 +970,7 @@ function exportProfile(){
     if (hasLiveResult){
       extras = lastResult;
     } else if (decoded){
-      const match = matchArchetype(decoded.normDims);
+      const match = matchArchetype(decoded.fullDims);
       extras = { name: decoded.name, meta: {}, normDims: decoded.normDims, archetype: match.primary, ...applyStoredConfidence(buildProfileExtras(decoded.normDims, match.primary, match.ranked, null), code) };
     }
     if (extras){

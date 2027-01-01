@@ -32,7 +32,7 @@
   const DAMP = 0.5;                         // a trend projection continues half of the recent pace
   const HORIZON_DAYS = 90;
   const LEAN_SHIFT = 3;                     // assumed, modest shift for a "lean in" projection
-  const stub = facets => ({ facets });
+  const stub = (facets, scale) => scale ? { facets, scale } : { facets };   // scale:"roster" = already in the roster's own units (a character standing in for a person)
   const full = src => { const out = {}; F.FACET_KEYS.forEach(k => { const v = src ? src[k] : null; out[k] = typeof v === "number" && isFinite(v) ? clamp(v, -10, 10) : 0; }); return out; };
   const arrow = d => d > 0 ? "↑" : "↓";
   const phr = (facet, hi) => { const p = C.PHRASE[facet]; return p ? (hi ? p.more : p.less) : facet; };
@@ -190,9 +190,9 @@
     const lead = px.raw - py.raw;
     const identical = JSON.stringify(Object.keys(X.traits).sort().map(k => [k, X.traits[k]])) === JSON.stringify(Object.keys(Y.traits).sort().map(k => [k, Y.traits[k]]));
     const shared = keys.filter(k => X.traits[k] != null && Y.traits[k] != null && Math.sign(X.traits[k]) === Math.sign(Y.traits[k]) && Math.min(Math.abs(X.traits[k]), Math.abs(Y.traits[k])) >= 3
-        && C.agree(profile.facets[k], X.traits[k]) >= 0.35 && C.agree(profile.facets[k], Y.traits[k]) >= 0.35)
+        && C.agree(C.view(profile)[k], X.traits[k]) >= 0.35 && C.agree(C.view(profile)[k], Y.traits[k]) >= 0.35)
       .sort((a, b) => Math.min(Math.abs(Y.traits[b]), Math.abs(X.traits[b])) - Math.min(Math.abs(Y.traits[a]), Math.abs(X.traits[a]))).slice(0, 4)
-      .map(k => ({ facet: k, label: F.facetLabel(k), line: phr(k, X.traits[k] > 0), you: F.round1(profile.facets[k]) }));
+      .map(k => ({ facet: k, label: F.facetLabel(k), line: phr(k, X.traits[k] > 0), you: F.round1(C.view(profile)[k]) }));
     const differ = keys.filter(k => X.traits[k] != null && Y.traits[k] != null && Math.abs(X.traits[k] - Y.traits[k]) >= 5)
       .sort((a, b) => Math.abs(Y.traits[b] - X.traits[b]) - Math.abs(Y.traits[a] - X.traits[a])).slice(0, 3)
       .map(k => { const d = X.traits[k] - Y.traits[k], big = Math.abs(d) >= 8, hiChar = d > 0 ? X : Y, loChar = d > 0 ? Y : X;
@@ -235,7 +235,7 @@
      3. CLUSTERS
      ===================================================================== */
   C.traitSimilarity = function(a, b){
-    const ab = C.matchOne(stub(full(a.traits)), b).raw, ba = C.matchOne(stub(full(b.traits)), a).raw;
+    const ab = C.matchOne(stub(full(a.traits), "roster"), b).raw, ba = C.matchOne(stub(full(b.traits), "roster"), a).raw;
     return clamp(Math.round((ab + ba) / 2), 0, 100);
   };
 
